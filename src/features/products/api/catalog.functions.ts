@@ -1,0 +1,194 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import type {
+  Category,
+  ProductDetail,
+  ProductListItem,
+  ProductListResult,
+} from "@/types/catalog";
+
+const filtersSchema = z.object({
+  categorySlug: z.string().max(100).optional(),
+  gender: z.enum(["men", "women", "unisex", "kids"]).optional(),
+  sort: z.enum(["newest", "price-asc", "price-desc", "name"]).optional(),
+  page: z.number().int().min(1).max(500).optional(),
+  pageSize: z.number().int().min(1).max(48).optional(),
+});
+
+function primaryImage(images?: { url: string; is_primary: boolean; position: number }[]) {
+  if (!images || images.length === 0) return null;
+  const sorted = [...images].sort(
+    (a, b) => Number(b.is_primary) - Number(a.is_primary) || a.position - b.position,
+  );
+  return sorted[0]?.url ?? null;
+}
+
+export const listCategories = createServerFn({ method: "GET" }).handler(
+  async (): Promise<Category[]> => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin
+      .from("categories")
+      .select("id, name, slug, description, image_url")
+      .order("name", { ascending: true });
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  },
+);
+
+export const listProducts = createServerFn({ method: "GET" })
+  .inputValidator((input: unknown) => filtersSchema.parse(input ?? {}))
+  .handler(async ({ data }): Promise<ProductListResult> => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const page = data.page ?? 1;
+    const pageSize = data.pageSize ?? 12;
+    const from = (page - 1) * pageSize;
+    const to = from + pageSize - 1;
+
+    let categoryId: string | undefined;
+    if (data.categorySlug) {
+      const { data: cat } = await supabaseAdmin
+        .from("categories")
+        .select("id")
+        .eq("slug", data.categorySlug)
+        .maybeSingle();
+      categoryId = cat?.id;
+      if (!categoryId) {
+        return { items: [], total: 0, page, pageSize };
+      }
+    }
+
+    let query = supabaseAdmin
+      .from("products")
+      .select(
+        "id, name, slug, base_price, brand, gender, featured, categories(name, slug), product_images(url, is_primary, position)",
+        { count: "exact" },
+      )
+      .eq("is_active", true);
+
+    if (categoryId) query = query.eq("category_id", categoryId);
+    if (data.gender) query = query.eq("gender", data.gender);
+
+    switch (data.sort) {
+      case "price-asc":
+        query = query.order("base_price", { ascending: true });
+        break;
+      case "price-desc":
+        query = query.order("base_price", { ascending: false });
+        break;
+      case "name":
+        query = query.order("name", { ascending: true });
+        break;
+      default:
+        query = query.order("created_at", { ascending: false });
+    }
+
+    const { data: rows, error, count } = await query.range(from, to);
+    if (error) throw new Error(error.message);
+
+    const items: ProductListItem[] = (rows ?? []).map((r) => ({
+      id: r.id,
+      name: r.name,
+      slug: r.slug,
+      base_price: Number(r.base_price),
+      brand: r.brand,
+      gender: r.gender,
+      featured: r.featured,
+      category: r.categories
+        ? { name: r.categories.name, slug: r.categories.slug }
+        : null,
+      primary_image: primaryImage(r.product_images),
+    }));
+
+    return { items, total: count ?? items.length, page, pageSize };
+  });
+
+export const getFeaturedProducts = createServerFn({ method: "GET" }).handler(
+  async (): Promise<ProductListItem[]> => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin
+      .from("products")
+      .select(
+        "id, name, slug, base_price, brand, gender, featured, categories(name, slug), product_images(url, is_primary, position)",
+      )
+      .eq("is_active", true)
+      .eq("featured", true)
+      .limit(8);
+    if (error) throw new Error(error.message);
+    return (data ?? []).map((r) => ({
+      id: r.id,
+      name: r.name,
+      slug: r.slug,
+      base_price: Number(r.base_price),
+      brand: r.brand,
+      gender: r.gender,
+      featured: r.featured,
+      category: r.categories ? { name: r.categories.name, slug: r.categories.slug } : null,
+      primary_image: primaryImage(r.product_images),
+    }));
+  },
+);
+
+export const getProductBySlug = createServerFn({ method: "GET" })
+  .inputValidator((input: unknown) =>
+    z.object({ slug: z.string().min(1).max(160) }).parse(input),
+  )
+  .handler(async ({ data }): Promise<ProductDetail | null> => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: row, error } = await supabaseAdmin
+      .from("products")
+      .select(
+        "id, name, slug, description, base_price, brand, gender, featured, category_id, categories(name, slug), product_images(id, url, alt, position, is_primary), product_variants(id, product_id, size, color, sku, stock, price_override)",
+      )
+      .eq("slug", data.slug)
+      .eq("is_active", true)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!row) return null;
+
+    const { data: reviewRows } = await supabaseAdmin
+      .from("reviews")
+      .select("rating")
+      .eq("product_id", row.id);
+    const count = reviewRows?.length ?? 0;
+    const average =
+      count > 0
+        ? (reviewRows ?? []).reduce((s, r) => s + r.rating, 0) / count
+        : 0;
+
+    const images = [...(row.product_images ?? [])].sort(
+      (a, b) => Number(b.is_primary) - Number(a.is_primary) || a.position - b.position,
+    );
+
+    return {
+      id: row.id,
+      name: row.name,
+      slug: row.slug,
+      description: row.description,
+      base_price: Number(row.base_price),
+      brand: row.brand,
+      gender: row.gender,
+      featured: row.featured,
+      category_id: row.category_id,
+      category: row.categories
+        ? { name: row.categories.name, slug: row.categories.slug }
+        : null,
+      primary_image: primaryImage(row.product_images),
+      images: images.map((i) => ({
+        id: i.id,
+        url: i.url,
+        alt: i.alt,
+        position: i.position,
+        is_primary: i.is_primary,
+      })),
+      variants: (row.product_variants ?? []).map((v) => ({
+        id: v.id,
+        product_id: v.product_id,
+        size: v.size,
+        color: v.color,
+        sku: v.sku,
+        stock: v.stock,
+        price_override: v.price_override === null ? null : Number(v.price_override),
+      })),
+      reviews: { count, average: Math.round(average * 10) / 10 },
+    };
+  });
