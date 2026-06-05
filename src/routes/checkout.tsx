@@ -1,0 +1,62 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useStore } from "zustand";
+import { selectCartTotal, useCartStore } from "@/store/cart";
+import { formatPrice } from "@/lib/format";
+import { Button } from "@/components/ui/button";
+
+export const Route = createFileRoute("/checkout")({
+  head: () => ({
+    meta: [{ title: "Checkout — Swoosh" }],
+  }),
+  component: CheckoutPage,
+});
+
+function CheckoutPage() {
+  const lines = useCartStore((s) => s.lines);
+  const total = useStore(useCartStore, selectCartTotal);
+
+  return (
+    <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
+      <h1 className="font-display text-5xl">Checkout</h1>
+      {lines.length === 0 ? (
+        <p className="mt-6 text-muted-foreground">
+          Your bag is empty.{" "}
+          <Link to="/products" className="underline">
+            Continue shopping
+          </Link>
+          .
+        </p>
+      ) : (
+        <div className="mt-8 space-y-6">
+          <div className="divide-y divide-border rounded-lg border border-border">
+            {lines.map((l) => (
+              <div key={l.variantId} className="flex items-center gap-4 p-4">
+                <div className="h-16 w-16 overflow-hidden rounded bg-secondary">
+                  {l.image && <img src={l.image} alt={l.productName} className="h-full w-full object-cover" />}
+                </div>
+                <div className="flex-1">
+                  <p className="font-medium">{l.productName}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {l.color} · {l.size} · Qty {l.quantity}
+                  </p>
+                </div>
+                <p className="font-semibold">{formatPrice(l.unitPrice * l.quantity)}</p>
+              </div>
+            ))}
+          </div>
+          <div className="flex justify-between text-lg font-semibold">
+            <span>Total</span>
+            <span>{formatPrice(total)}</span>
+          </div>
+          <div className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+            Secure Stripe payment is coming in the next build phase. Your bag is
+            ready to go.
+          </div>
+          <Button size="lg" className="w-full rounded-full" disabled>
+            Pay {formatPrice(total)}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
