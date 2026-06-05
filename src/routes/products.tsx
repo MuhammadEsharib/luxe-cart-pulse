@@ -114,7 +114,7 @@ function ProductsPage() {
   const currentPage = search.page ?? 1;
 
   const update = (patch: Partial<ProductSearch>) =>
-    navigate({ search: (prev) => ({ ...prev, ...patch, page: 1 }) });
+    navigate({ search: (prev: ProductSearch) => ({ ...prev, ...patch, page: 1 }) });
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
@@ -212,7 +212,7 @@ function ProductsPage() {
                 variant="outline"
                 disabled={currentPage <= 1}
                 onClick={() =>
-                  navigate({ search: (p) => ({ ...p, page: currentPage - 1 }) })
+                  navigate({ search: (p: ProductSearch) => ({ ...p, page: currentPage - 1 }) })
                 }
               >
                 Previous
@@ -224,7 +224,7 @@ function ProductsPage() {
                 variant="outline"
                 disabled={currentPage >= totalPages}
                 onClick={() =>
-                  navigate({ search: (p) => ({ ...p, page: currentPage + 1 }) })
+                  navigate({ search: (p: ProductSearch) => ({ ...p, page: currentPage + 1 }) })
                 }
               >
                 Next
