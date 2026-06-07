@@ -1,6 +1,10 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useStore } from "zustand";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
 import { selectCartTotal, useCartStore } from "@/store/cart";
+import { useAuth } from "@/features/auth/use-auth";
+import { createCheckoutSession } from "@/features/checkout/api/checkout.functions";
 import { formatPrice } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 
@@ -12,8 +16,29 @@ export const Route = createFileRoute("/checkout")({
 });
 
 function CheckoutPage() {
+  const router = useRouter();
+  const { user, loading } = useAuth();
   const lines = useCartStore((s) => s.lines);
-  const total = useStore(useCartStore, selectCartTotal);
+  const total = lines.reduce((n, l) => n + l.quantity * l.unitPrice, 0);
+  const startCheckout = useServerFn(createCheckoutSession);
+  const [submitting, setSubmitting] = useState(false);
+
+  async function handlePay() {
+    if (!user) return;
+    setSubmitting(true);
+    try {
+      const { url } = await startCheckout({
+        data: {
+          items: lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })),
+          origin: window.location.origin,
+        },
+      });
+      window.location.href = url;
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not start checkout.");
+      setSubmitting(false);
+    }
+  }
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
@@ -32,7 +57,13 @@ function CheckoutPage() {
             {lines.map((l) => (
               <div key={l.variantId} className="flex items-center gap-4 p-4">
                 <div className="h-16 w-16 overflow-hidden rounded bg-secondary">
-                  {l.image && <img src={l.image} alt={l.productName} className="h-full w-full object-cover" />}
+                  {l.image && (
+                    <img
+                      src={l.image}
+                      alt={l.productName}
+                      className="h-full w-full object-cover"
+                    />
+                  )}
                 </div>
                 <div className="flex-1">
                   <p className="font-medium">{l.productName}</p>
@@ -48,13 +79,30 @@ function CheckoutPage() {
             <span>Total</span>
             <span>{formatPrice(total)}</span>
           </div>
-          <div className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-            Secure Stripe payment is coming in the next build phase. Your bag is
-            ready to go.
-          </div>
-          <Button size="lg" className="w-full rounded-full" disabled>
-            Pay {formatPrice(total)}
-          </Button>
+
+          {loading ? null : user ? (
+            <Button
+              size="lg"
+              className="w-full rounded-full"
+              disabled={submitting}
+              onClick={handlePay}
+            >
+              {submitting ? "Redirecting to secure checkout…" : `Pay ${formatPrice(total)}`}
+            </Button>
+          ) : (
+            <div className="space-y-3 rounded-lg border border-dashed border-border p-6 text-center">
+              <p className="text-sm text-muted-foreground">
+                Please sign in to complete your purchase.
+              </p>
+              <Button
+                size="lg"
+                className="w-full rounded-full"
+                onClick={() => router.navigate({ to: "/auth" })}
+              >
+                Sign in to checkout
+              </Button>
+            </div>
+          )}
         </div>
       )}
     </div>
