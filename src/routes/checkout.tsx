@@ -97,9 +97,7 @@ function CheckoutPage() {
               <Button
                 size="lg"
                 className="w-full rounded-full"
-                onClick={() =>
-                  router.navigate({ to: "/auth", search: { redirect: "/checkout" } })
-                }
+                onClick={() => router.navigate({ to: "/auth" })}
               >
                 Sign in to checkout
               </Button>
