@@ -36,7 +36,7 @@ const genders: { label: string; value?: Gender }[] = [
   { label: "Kids", value: "kids" },
 ];
 
-export const Route = createFileRoute("/products")({
+export const Route = createFileRoute("/products/")({
   validateSearch: (search: Record<string, unknown>): ProductSearch => ({
     category: typeof search.category === "string" ? search.category : undefined,
     gender: (["men", "women", "unisex", "kids"] as const).includes(
