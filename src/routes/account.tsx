@@ -1,8 +1,11 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { LogOut } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { LogOut, Package } from "lucide-react";
 import { useAuth, signOut } from "@/features/auth/use-auth";
+import { listMyOrders } from "@/features/checkout/api/checkout.functions";
+import { formatPrice } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/account")({
@@ -12,10 +15,26 @@ export const Route = createFileRoute("/account")({
   component: AccountPage,
 });
 
+const statusStyles: Record<string, string> = {
+  paid: "bg-accent/15 text-accent",
+  processing: "bg-accent/15 text-accent",
+  shipped: "bg-accent/15 text-accent",
+  delivered: "bg-accent/15 text-accent",
+  cancelled: "bg-destructive/10 text-destructive",
+  refunded: "bg-muted text-muted-foreground",
+};
+
 function AccountPage() {
   const { user, loading } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const fetchOrders = useServerFn(listMyOrders);
+
+  const { data: orders, isLoading: ordersLoading } = useQuery({
+    queryKey: ["my-orders"],
+    queryFn: () => fetchOrders(),
+    enabled: !!user,
+  });
 
   useEffect(() => {
     if (!loading && !user) navigate({ to: "/auth" });
@@ -42,26 +61,63 @@ function AccountPage() {
       <h1 className="font-display text-5xl">My Account</h1>
       <p className="mt-2 text-muted-foreground">{user.email}</p>
 
-      <div className="mt-10 grid gap-4 sm:grid-cols-2">
-        <Link
-          to="/products"
-          className="rounded-lg border border-border p-6 transition-colors hover:border-foreground"
-        >
-          <h3 className="font-semibold">Orders</h3>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Track and review your orders. Order history arrives with checkout.
-          </p>
-        </Link>
-        <Link
-          to="/products"
-          className="rounded-lg border border-border p-6 transition-colors hover:border-foreground"
-        >
-          <h3 className="font-semibold">Wishlist</h3>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Items you've saved for later.
-          </p>
-        </Link>
-      </div>
+      <section className="mt-12">
+        <h2 className="text-xl font-semibold">Order History</h2>
+        {ordersLoading ? (
+          <p className="mt-4 text-sm text-muted-foreground">Loading orders…</p>
+        ) : !orders || orders.length === 0 ? (
+          <div className="mt-4 flex flex-col items-center gap-3 rounded-lg border border-dashed border-border p-10 text-center">
+            <Package className="h-10 w-10 text-muted-foreground" />
+            <p className="text-muted-foreground">You have no orders yet.</p>
+            <Button asChild className="rounded-full">
+              <Link to="/products">Start shopping</Link>
+            </Button>
+          </div>
+        ) : (
+          <div className="mt-4 space-y-4">
+            {orders.map((o) => (
+              <div key={o.id} className="rounded-lg border border-border p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-sm text-muted-foreground">
+                      {new Date(o.created_at).toLocaleDateString(undefined, {
+                        year: "numeric",
+                        month: "short",
+                        day: "numeric",
+                      })}
+                    </p>
+                    <p className="font-mono text-xs text-muted-foreground">
+                      #{o.id.slice(0, 8)}
+                    </p>
+                  </div>
+                  <span
+                    className={`rounded-full px-3 py-1 text-xs font-semibold capitalize ${
+                      statusStyles[o.status] ?? "bg-secondary text-foreground"
+                    }`}
+                  >
+                    {o.status}
+                  </span>
+                </div>
+                <div className="mt-4 divide-y divide-border border-t border-border">
+                  {o.items.map((it, i) => (
+                    <div key={i} className="flex justify-between py-2 text-sm">
+                      <span>
+                        {it.product_name}
+                        {it.variant_label ? ` · ${it.variant_label}` : ""} × {it.quantity}
+                      </span>
+                      <span>{formatPrice(it.unit_price * it.quantity)}</span>
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-3 flex justify-between font-semibold">
+                  <span>Total</span>
+                  <span>{formatPrice(o.total)}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       <Button variant="outline" className="mt-10 rounded-full" onClick={handleSignOut}>
         <LogOut className="mr-2 h-4 w-4" /> Sign Out
