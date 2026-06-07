@@ -156,3 +156,43 @@ export const getOrderStatus = createServerFn({ method: "GET" })
     if (error) throw new Error(error.message);
     return order;
   });
+
+export interface MyOrder {
+  id: string;
+  status: string;
+  total: number;
+  currency: string;
+  created_at: string;
+  items: { product_name: string; variant_label: string | null; quantity: number; unit_price: number }[];
+}
+
+/** Lists the caller's own orders with their line items, newest first. */
+export const listMyOrders = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<MyOrder[]> => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin
+      .from("orders")
+      .select(
+        "id, status, total, currency, created_at, order_items(product_name, variant_label, quantity, unit_price)",
+      )
+      .eq("user_id", context.userId)
+      .neq("status", "pending")
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (error) throw new Error(error.message);
+    return (data ?? []).map((o) => ({
+      id: o.id,
+      status: o.status,
+      total: Number(o.total),
+      currency: o.currency,
+      created_at: o.created_at,
+      items: (o.order_items ?? []).map((i) => ({
+        product_name: i.product_name,
+        variant_label: i.variant_label,
+        quantity: i.quantity,
+        unit_price: Number(i.unit_price),
+      })),
+    }));
+  });
+
