@@ -11,9 +11,15 @@ const filtersSchema = z.object({
   categorySlug: z.string().max(100).optional(),
   gender: z.enum(["men", "women", "unisex", "kids"]).optional(),
   sort: z.enum(["newest", "price-asc", "price-desc", "name"]).optional(),
+  search: z.string().max(100).optional(),
+  sizes: z.array(z.string().max(20)).max(40).optional(),
+  colors: z.array(z.string().max(40)).max(40).optional(),
+  priceMin: z.number().min(0).max(100000).optional(),
+  priceMax: z.number().min(0).max(100000).optional(),
   page: z.number().int().min(1).max(500).optional(),
   pageSize: z.number().int().min(1).max(48).optional(),
 });
+
 
 function primaryImage(images?: { url: string; is_primary: boolean; position: number }[]) {
   if (!images || images.length === 0) return null;
@@ -57,6 +63,20 @@ export const listProducts = createServerFn({ method: "GET" })
       }
     }
 
+    // Narrow to products that have variants matching size/color filters
+    let variantProductIds: string[] | undefined;
+    if ((data.sizes && data.sizes.length) || (data.colors && data.colors.length)) {
+      let vq = supabaseAdmin.from("product_variants").select("product_id");
+      if (data.sizes && data.sizes.length) vq = vq.in("size", data.sizes);
+      if (data.colors && data.colors.length) vq = vq.in("color", data.colors);
+      const { data: vrows, error: vErr } = await vq;
+      if (vErr) throw new Error(vErr.message);
+      variantProductIds = Array.from(new Set((vrows ?? []).map((r) => r.product_id)));
+      if (variantProductIds.length === 0) {
+        return { items: [], total: 0, page, pageSize };
+      }
+    }
+
     let query = supabaseAdmin
       .from("products")
       .select(
@@ -67,6 +87,11 @@ export const listProducts = createServerFn({ method: "GET" })
 
     if (categoryId) query = query.eq("category_id", categoryId);
     if (data.gender) query = query.eq("gender", data.gender);
+    if (data.search) query = query.ilike("name", `%${data.search}%`);
+    if (typeof data.priceMin === "number") query = query.gte("base_price", data.priceMin);
+    if (typeof data.priceMax === "number") query = query.lte("base_price", data.priceMax);
+    if (variantProductIds) query = query.in("id", variantProductIds);
+
 
     switch (data.sort) {
       case "price-asc":
@@ -101,6 +126,49 @@ export const listProducts = createServerFn({ method: "GET" })
 
     return { items, total: count ?? items.length, page, pageSize };
   });
+
+export interface ProductFacets {
+  sizes: string[];
+  colors: string[];
+  priceMin: number;
+  priceMax: number;
+}
+
+export const getProductFacets = createServerFn({ method: "GET" }).handler(
+  async (): Promise<ProductFacets> => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const [{ data: variants }, { data: prices }] = await Promise.all([
+      supabaseAdmin
+        .from("product_variants")
+        .select("size, color")
+        .limit(5000),
+      supabaseAdmin.from("products").select("base_price").eq("is_active", true),
+    ]);
+
+    const sizeSet = new Set<string>();
+    const colorSet = new Set<string>();
+    for (const v of variants ?? []) {
+      if (v.size) sizeSet.add(v.size);
+      if (v.color) colorSet.add(v.color);
+    }
+    const priceValues = (prices ?? []).map((p) => Number(p.base_price));
+
+    const sizes = Array.from(sizeSet).sort((a, b) => {
+      const na = parseFloat(a);
+      const nb = parseFloat(b);
+      if (!Number.isNaN(na) && !Number.isNaN(nb)) return na - nb;
+      return a.localeCompare(b);
+    });
+    const colors = Array.from(colorSet).sort((a, b) => a.localeCompare(b));
+
+    return {
+      sizes,
+      colors,
+      priceMin: priceValues.length ? Math.floor(Math.min(...priceValues)) : 0,
+      priceMax: priceValues.length ? Math.ceil(Math.max(...priceValues)) : 1000,
+    };
+  },
+);
 
 export const getFeaturedProducts = createServerFn({ method: "GET" }).handler(
   async (): Promise<ProductListItem[]> => {

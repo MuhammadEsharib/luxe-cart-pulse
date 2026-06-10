@@ -1,8 +1,11 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
+import { Search, X } from "lucide-react";
 import {
   categoriesQueryOptions,
+  productFacetsQueryOptions,
   productsQueryOptions,
 } from "@/features/products/api/queries";
 import {
@@ -10,6 +13,8 @@ import {
   ProductCardSkeleton,
 } from "@/features/products/components/product-card";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Slider } from "@/components/ui/slider";
 import {
   Select,
   SelectContent,
@@ -24,6 +29,11 @@ interface ProductSearch {
   category?: string;
   gender?: Gender;
   sort?: ProductFilters["sort"];
+  q?: string;
+  sizes?: string[];
+  colors?: string[];
+  priceMin?: number;
+  priceMax?: number;
   page?: number;
 }
 
@@ -35,6 +45,15 @@ const genders: { label: string; value?: Gender }[] = [
   { label: "Unisex", value: "unisex" },
   { label: "Kids", value: "kids" },
 ];
+
+function asStringArray(v: unknown): string[] | undefined {
+  if (Array.isArray(v)) {
+    const arr = v.filter((x): x is string => typeof x === "string");
+    return arr.length ? arr : undefined;
+  }
+  if (typeof v === "string" && v) return [v];
+  return undefined;
+}
 
 export const Route = createFileRoute("/products/")({
   validateSearch: (search: Record<string, unknown>): ProductSearch => ({
@@ -49,6 +68,17 @@ export const Route = createFileRoute("/products/")({
     )
       ? (search.sort as ProductFilters["sort"])
       : undefined,
+    q: typeof search.q === "string" && search.q ? search.q : undefined,
+    sizes: asStringArray(search.sizes),
+    colors: asStringArray(search.colors),
+    priceMin:
+      search.priceMin !== undefined && !Number.isNaN(Number(search.priceMin))
+        ? Number(search.priceMin)
+        : undefined,
+    priceMax:
+      search.priceMax !== undefined && !Number.isNaN(Number(search.priceMax))
+        ? Number(search.priceMax)
+        : undefined,
     page: search.page ? Math.max(1, Number(search.page)) : undefined,
   }),
   head: () => ({
@@ -57,7 +87,7 @@ export const Route = createFileRoute("/products/")({
       {
         name: "description",
         content:
-          "Browse the full Swoosh collection. Filter by sport, gender, and price to find your perfect pair.",
+          "Browse the full Swoosh collection. Search and filter by size, color, and price to find your perfect pair.",
       },
       { property: "og:title", content: "Shop All — Swoosh" },
       {
@@ -69,11 +99,17 @@ export const Route = createFileRoute("/products/")({
   loaderDeps: ({ search }) => search,
   loader: ({ context, deps }) => {
     context.queryClient.ensureQueryData(categoriesQueryOptions());
+    context.queryClient.ensureQueryData(productFacetsQueryOptions());
     context.queryClient.ensureQueryData(
       productsQueryOptions({
         categorySlug: deps.category,
         gender: deps.gender,
         sort: deps.sort,
+        search: deps.q,
+        sizes: deps.sizes,
+        colors: deps.colors,
+        priceMin: deps.priceMin,
+        priceMax: deps.priceMax,
         page: deps.page ?? 1,
         pageSize: PAGE_SIZE,
       }),
@@ -100,11 +136,17 @@ function ProductsPage() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const { data: categories } = useSuspenseQuery(categoriesQueryOptions());
+  const { data: facets } = useSuspenseQuery(productFacetsQueryOptions());
   const { data: result } = useSuspenseQuery(
     productsQueryOptions({
       categorySlug: search.category,
       gender: search.gender,
       sort: search.sort,
+      search: search.q,
+      sizes: search.sizes,
+      colors: search.colors,
+      priceMin: search.priceMin,
+      priceMax: search.priceMax,
       page: search.page ?? 1,
       pageSize: PAGE_SIZE,
     }),
@@ -115,6 +157,51 @@ function ProductsPage() {
 
   const update = (patch: Partial<ProductSearch>) =>
     navigate({ search: (prev: ProductSearch) => ({ ...prev, ...patch, page: 1 }) });
+
+  // Debounced search input
+  const [searchInput, setSearchInput] = useState(search.q ?? "");
+  useEffect(() => {
+    setSearchInput(search.q ?? "");
+  }, [search.q]);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const next = searchInput.trim() || undefined;
+      if (next !== (search.q ?? undefined)) update({ q: next });
+    }, 350);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchInput]);
+
+  // Price slider local state
+  const lowBound = facets.priceMin;
+  const highBound = facets.priceMax;
+  const [range, setRange] = useState<[number, number]>([
+    search.priceMin ?? lowBound,
+    search.priceMax ?? highBound,
+  ]);
+  useEffect(() => {
+    setRange([search.priceMin ?? lowBound, search.priceMax ?? highBound]);
+  }, [search.priceMin, search.priceMax, lowBound, highBound]);
+
+  const toggleArr = (key: "sizes" | "colors", value: string) => {
+    const current: string[] = search[key] ?? [];
+    const next = current.includes(value)
+      ? current.filter((v: string) => v !== value)
+      : [...current, value];
+    update({ [key]: next.length ? next : undefined } as Partial<ProductSearch>);
+  };
+
+  const hasActiveFilters =
+    !!search.q ||
+    !!search.category ||
+    !!search.gender ||
+    !!(search.sizes && search.sizes.length) ||
+    !!(search.colors && search.colors.length) ||
+    search.priceMin !== undefined ||
+    search.priceMax !== undefined;
+
+  const clearAll = () =>
+    navigate({ search: () => ({}) });
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
@@ -128,8 +215,28 @@ function ProductsPage() {
       </div>
 
       <div className="mt-6 flex flex-col gap-6 lg:flex-row">
-        <aside className="lg:w-56 lg:shrink-0">
-          <div className="space-y-6">
+        <aside className="lg:w-60 lg:shrink-0">
+          <div className="space-y-7">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Search products"
+                className="pl-9"
+              />
+            </div>
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={clearAll}
+                className="flex items-center gap-1 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+              >
+                <X className="h-3.5 w-3.5" /> Clear all filters
+              </button>
+            )}
+
             <div>
               <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide">
                 Category
@@ -152,6 +259,7 @@ function ProductsPage() {
                 ))}
               </div>
             </div>
+
             <div>
               <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide">
                 Gender
@@ -166,6 +274,67 @@ function ProductsPage() {
                     {g.label}
                   </FilterChip>
                 ))}
+              </div>
+            </div>
+
+            {facets.sizes.length > 0 && (
+              <div>
+                <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide">
+                  Size
+                </h3>
+                <div className="flex flex-wrap gap-2">
+                  {facets.sizes.map((s) => (
+                    <FilterChip
+                      key={s}
+                      active={(search.sizes ?? []).includes(s)}
+                      onClick={() => toggleArr("sizes", s)}
+                    >
+                      {s}
+                    </FilterChip>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {facets.colors.length > 0 && (
+              <div>
+                <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide">
+                  Color
+                </h3>
+                <div className="flex flex-wrap gap-2">
+                  {facets.colors.map((c) => (
+                    <FilterChip
+                      key={c}
+                      active={(search.colors ?? []).includes(c)}
+                      onClick={() => toggleArr("colors", c)}
+                    >
+                      {c}
+                    </FilterChip>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div>
+              <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide">
+                Price
+              </h3>
+              <Slider
+                min={lowBound}
+                max={highBound}
+                step={5}
+                value={range}
+                onValueChange={(v) => setRange([v[0], v[1]] as [number, number])}
+                onValueCommit={(v) =>
+                  update({
+                    priceMin: v[0] > lowBound ? v[0] : undefined,
+                    priceMax: v[1] < highBound ? v[1] : undefined,
+                  })
+                }
+              />
+              <div className="mt-2 flex justify-between text-sm text-muted-foreground">
+                <span>${range[0]}</span>
+                <span>${range[1]}</span>
               </div>
             </div>
           </div>
@@ -196,10 +365,7 @@ function ProductsPage() {
               No products match your filters.
             </div>
           ) : (
-            <motion.div
-              layout
-              className="grid grid-cols-2 gap-6 md:grid-cols-3"
-            >
+            <motion.div layout className="grid grid-cols-2 gap-6 md:grid-cols-3">
               {result.items.map((p, i) => (
                 <ProductCard key={p.id} product={p} index={i} />
               ))}

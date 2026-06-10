@@ -55,6 +55,11 @@ export interface ProductFilters {
   categorySlug?: string;
   gender?: Gender;
   sort?: "newest" | "price-asc" | "price-desc" | "name";
+  search?: string;
+  sizes?: string[];
+  colors?: string[];
+  priceMin?: number;
+  priceMax?: number;
   page?: number;
   pageSize?: number;
 }

@@ -23,6 +23,7 @@ interface CartState {
   addLine: (line: CartLine) => void;
   removeLine: (variantId: string) => void;
   setQuantity: (variantId: string, quantity: number) => void;
+  replaceLines: (lines: CartLine[]) => void;
   clear: () => void;
 }
 
@@ -59,6 +60,7 @@ export const useCartStore = create<CartState>()(
               : l,
           ),
         })),
+      replaceLines: (lines) => set({ lines }),
       clear: () => set({ lines: [] }),
     }),
     { name: "nike-cart" },
