@@ -19,6 +19,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { CartDrawer } from "@/features/cart/components/cart-drawer";
+import { CartSync } from "@/features/cart/components/cart-sync";
 import { Toaster } from "@/components/ui/sonner";
 
 function NotFoundComponent() {
