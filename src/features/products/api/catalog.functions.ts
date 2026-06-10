@@ -11,9 +11,15 @@ const filtersSchema = z.object({
   categorySlug: z.string().max(100).optional(),
   gender: z.enum(["men", "women", "unisex", "kids"]).optional(),
   sort: z.enum(["newest", "price-asc", "price-desc", "name"]).optional(),
+  search: z.string().max(100).optional(),
+  sizes: z.array(z.string().max(20)).max(40).optional(),
+  colors: z.array(z.string().max(40)).max(40).optional(),
+  priceMin: z.number().min(0).max(100000).optional(),
+  priceMax: z.number().min(0).max(100000).optional(),
   page: z.number().int().min(1).max(500).optional(),
   pageSize: z.number().int().min(1).max(48).optional(),
 });
+
 
 function primaryImage(images?: { url: string; is_primary: boolean; position: number }[]) {
   if (!images || images.length === 0) return null;
