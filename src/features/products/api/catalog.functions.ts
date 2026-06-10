@@ -127,7 +127,50 @@ export const listProducts = createServerFn({ method: "GET" })
     return { items, total: count ?? items.length, page, pageSize };
   });
 
-export const getFeaturedProducts = createServerFn({ method: "GET" }).handler(
+export interface ProductFacets {
+  sizes: string[];
+  colors: string[];
+  priceMin: number;
+  priceMax: number;
+}
+
+export const getProductFacets = createServerFn({ method: "GET" }).handler(
+  async (): Promise<ProductFacets> => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const [{ data: variants }, { data: prices }] = await Promise.all([
+      supabaseAdmin
+        .from("product_variants")
+        .select("size, color")
+        .limit(5000),
+      supabaseAdmin.from("products").select("base_price").eq("is_active", true),
+    ]);
+
+    const sizeSet = new Set<string>();
+    const colorSet = new Set<string>();
+    for (const v of variants ?? []) {
+      if (v.size) sizeSet.add(v.size);
+      if (v.color) colorSet.add(v.color);
+    }
+    const priceValues = (prices ?? []).map((p) => Number(p.base_price));
+
+    const sizes = Array.from(sizeSet).sort((a, b) => {
+      const na = parseFloat(a);
+      const nb = parseFloat(b);
+      if (!Number.isNaN(na) && !Number.isNaN(nb)) return na - nb;
+      return a.localeCompare(b);
+    });
+    const colors = Array.from(colorSet).sort((a, b) => a.localeCompare(b));
+
+    return {
+      sizes,
+      colors,
+      priceMin: priceValues.length ? Math.floor(Math.min(...priceValues)) : 0,
+      priceMax: priceValues.length ? Math.ceil(Math.max(...priceValues)) : 1000,
+    };
+  },
+);
+
+
   async (): Promise<ProductListItem[]> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data, error } = await supabaseAdmin
