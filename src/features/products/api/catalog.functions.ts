@@ -170,7 +170,7 @@ export const getProductFacets = createServerFn({ method: "GET" }).handler(
   },
 );
 
-
+export const getFeaturedProducts = createServerFn({ method: "GET" }).handler(
   async (): Promise<ProductListItem[]> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data, error } = await supabaseAdmin
