@@ -60,6 +60,7 @@ export const useCartStore = create<CartState>()(
               : l,
           ),
         })),
+      replaceLines: (lines) => set({ lines }),
       clear: () => set({ lines: [] }),
     }),
     { name: "nike-cart" },
