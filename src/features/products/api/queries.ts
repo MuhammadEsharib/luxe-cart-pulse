@@ -2,10 +2,19 @@ import { queryOptions } from "@tanstack/react-query";
 import {
   getFeaturedProducts,
   getProductBySlug,
+  getProductFacets,
   listCategories,
   listProducts,
 } from "./catalog.functions";
 import type { ProductFilters } from "@/types/catalog";
+
+export const productFacetsQueryOptions = () =>
+  queryOptions({
+    queryKey: ["product-facets"],
+    queryFn: () => getProductFacets(),
+    staleTime: 1000 * 60 * 5,
+  });
+
 
 export const categoriesQueryOptions = () =>
   queryOptions({
