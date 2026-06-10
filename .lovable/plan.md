@@ -83,8 +83,8 @@ Seed data (sample categories, products, variants, images) so the storefront is p
 - Strict TypeScript; every import resolves before build.
 - Stripe checkout/webhook, order creation, transactional emails, cart persistence, and the admin dashboard are scoped as the next phases on top of this schema.
 
-## Follow-up phases (after approval of this foundation)
+## Follow-up phases
 
-1. Cart drawer + persistent cart + checkout (built-in Stripe + webhook → order creation).
-2. Order tracking + profile dashboard + built-in transactional emails (order confirmation, shipping, welcome).
+1. ✅ **Cart + Stripe checkout (done)** — server-priced Stripe Checkout Session, pending→paid order flow, signed webhook (`/api/public/stripe-webhook`) that confirms payment, decrements stock, and clears the cart. Success page polls order status; account page shows order history.
+2. Order tracking detail + built-in transactional emails (order confirmation, shipping, welcome).
 3. Admin dashboard (product/inventory/order/category CRUD + analytics).
