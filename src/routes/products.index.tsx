@@ -184,9 +184,9 @@ function ProductsPage() {
   }, [search.priceMin, search.priceMax, lowBound, highBound]);
 
   const toggleArr = (key: "sizes" | "colors", value: string) => {
-    const current = search[key] ?? [];
+    const current: string[] = search[key] ?? [];
     const next = current.includes(value)
-      ? current.filter((v) => v !== value)
+      ? current.filter((v: string) => v !== value)
       : [...current, value];
     update({ [key]: next.length ? next : undefined } as Partial<ProductSearch>);
   };
