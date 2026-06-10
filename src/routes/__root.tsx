@@ -158,6 +158,7 @@ function AppShell() {
       </main>
       <Footer />
       <CartDrawer />
+      <CartSync />
       <Toaster position="top-center" />
     </div>
   );
