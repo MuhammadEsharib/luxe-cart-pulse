@@ -63,6 +63,20 @@ export const listProducts = createServerFn({ method: "GET" })
       }
     }
 
+    // Narrow to products that have variants matching size/color filters
+    let variantProductIds: string[] | undefined;
+    if ((data.sizes && data.sizes.length) || (data.colors && data.colors.length)) {
+      let vq = supabaseAdmin.from("product_variants").select("product_id");
+      if (data.sizes && data.sizes.length) vq = vq.in("size", data.sizes);
+      if (data.colors && data.colors.length) vq = vq.in("color", data.colors);
+      const { data: vrows, error: vErr } = await vq;
+      if (vErr) throw new Error(vErr.message);
+      variantProductIds = Array.from(new Set((vrows ?? []).map((r) => r.product_id)));
+      if (variantProductIds.length === 0) {
+        return { items: [], total: 0, page, pageSize };
+      }
+    }
+
     let query = supabaseAdmin
       .from("products")
       .select(
@@ -73,6 +87,11 @@ export const listProducts = createServerFn({ method: "GET" })
 
     if (categoryId) query = query.eq("category_id", categoryId);
     if (data.gender) query = query.eq("gender", data.gender);
+    if (data.search) query = query.ilike("name", `%${data.search}%`);
+    if (typeof data.priceMin === "number") query = query.gte("base_price", data.priceMin);
+    if (typeof data.priceMax === "number") query = query.lte("base_price", data.priceMax);
+    if (variantProductIds) query = query.in("id", variantProductIds);
+
 
     switch (data.sort) {
       case "price-asc":
