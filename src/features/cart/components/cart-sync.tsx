@@ -5,18 +5,39 @@ import { useCartStore, type CartLine } from "@/store/cart";
 import { getCart, saveCart } from "@/features/cart/api/cart.functions";
 
 
+/**
+ * Merges a guest (local) cart with the signed-in user's saved (remote) cart.
+ *
+ * Conflict rules for overlapping variants:
+ * - Remote is authoritative for product metadata (name, price, image, stock)
+ *   since the DB read reflects the current catalog; the local guest line may be
+ *   stale.
+ * - Quantity uses the MAX of the two lines rather than the sum. Summing double
+ *   counts the common case where the same cart exists in both places (e.g. the
+ *   guest cart was persisted then reloaded), while max still honors an
+ *   intentionally larger quantity on either side.
+ * - The merged quantity is clamped to the authoritative available stock, and at
+ *   least 1. Lines whose variant is out of stock are dropped entirely.
+ */
 function mergeLines(local: CartLine[], remote: CartLine[]): CartLine[] {
   const map = new Map<string, CartLine>();
+
   for (const l of remote) map.set(l.variantId, { ...l });
+
   for (const l of local) {
     const existing = map.get(l.variantId);
     if (existing) {
-      existing.quantity = Math.min(existing.maxStock, existing.quantity + l.quantity);
+      // Keep authoritative remote metadata; reconcile quantity.
+      const desired = Math.max(existing.quantity, l.quantity);
+      existing.quantity = Math.min(existing.maxStock, desired);
     } else {
       map.set(l.variantId, { ...l });
     }
   }
-  return Array.from(map.values());
+
+  return Array.from(map.values())
+    .filter((l) => l.maxStock > 0)
+    .map((l) => ({ ...l, quantity: Math.max(1, Math.min(l.quantity, l.maxStock)) }));
 }
 
 /**
