@@ -66,7 +66,7 @@ export const Route = createFileRoute("/api/public/stripe-webhook")({
 
               const { data: items } = await supabaseAdmin
                 .from("order_items")
-                .select("variant_id, quantity")
+                .select("variant_id, quantity, product_name, variant_label, unit_price")
                 .eq("order_id", orderId);
 
               for (const it of items ?? []) {
@@ -93,7 +93,40 @@ export const Route = createFileRoute("/api/public/stripe-webhook")({
               if (cart) {
                 await supabaseAdmin.from("cart_items").delete().eq("cart_id", cart.id);
               }
+
+              // Send order confirmation + payment receipt emails via Resend
+              try {
+                const { data: full } = await supabaseAdmin
+                  .from("orders")
+                  .select("total, currency")
+                  .eq("id", orderId)
+                  .maybeSingle();
+                const { data: userRes } = await supabaseAdmin.auth.admin.getUserById(
+                  order.user_id,
+                );
+                const email = userRes?.user?.email;
+                if (email && full) {
+                  const { sendOrderEmails } = await import(
+                    "@/features/checkout/api/order-emails.server"
+                  );
+                  await sendOrderEmails({
+                    to: email,
+                    orderId,
+                    total: Number(full.total),
+                    currency: full.currency ?? "usd",
+                    items: (items ?? []).map((i) => ({
+                      product_name: i.product_name,
+                      variant_label: i.variant_label,
+                      unit_price: Number(i.unit_price),
+                      quantity: i.quantity,
+                    })),
+                  });
+                }
+              } catch (emailErr) {
+                console.error("Order email dispatch failed:", emailErr);
+              }
             }
+
           }
         }
 
