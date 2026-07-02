@@ -27,7 +27,7 @@ function mergeLines(local: CartLine[], remote: CartLine[]): CartLine[] {
 export function CartSync() {
   const { user, loading } = useAuth();
   const lines = useCartStore((s) => s.lines);
-  const replaceLines = useStore(useCartStore, (s) => s.replaceLines);
+  const replaceLines = useCartStore((s) => s.replaceLines);
   const loadCart = useServerFn(getCart);
   const persistCart = useServerFn(saveCart);
 
