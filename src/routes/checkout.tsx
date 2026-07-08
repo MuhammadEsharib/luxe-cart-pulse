@@ -2,9 +2,12 @@ import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { selectCartTotal, useCartStore } from "@/store/cart";
+import { useCartStore } from "@/store/cart";
 import { useAuth } from "@/features/auth/use-auth";
-import { createCheckoutSession } from "@/features/checkout/api/checkout.functions";
+import {
+  createCheckoutSession,
+  validateCart,
+} from "@/features/checkout/api/checkout.functions";
 import { formatPrice } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 
