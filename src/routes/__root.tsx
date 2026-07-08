@@ -157,9 +157,12 @@ function AppShell() {
         <Outlet />
       </main>
       <Footer />
-      <CartDrawer />
+      <ErrorBoundary fallback={null}>
+        <CartDrawer />
+      </ErrorBoundary>
       <CartSync />
       <Toaster position="top-center" />
+
     </div>
   );
 }
