@@ -4,10 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { useCartStore } from "@/store/cart";
 import { useAuth } from "@/features/auth/use-auth";
-import {
-  createCheckoutSession,
-  validateCart,
-} from "@/features/checkout/api/checkout.functions";
+import { createCheckoutSession, validateCart } from "@/features/checkout/api/checkout.functions";
 import { formatPrice } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { ErrorBoundary } from "@/components/error-boundary";
@@ -60,7 +57,9 @@ function CheckoutPage() {
         ).length;
         const parts: string[] = [];
         if (reducedCount > 0)
-          parts.push(`${reducedCount} item${reducedCount > 1 ? "s" : ""} reduced to available stock`);
+          parts.push(
+            `${reducedCount} item${reducedCount > 1 ? "s" : ""} reduced to available stock`,
+          );
         if (removedCount > 0)
           parts.push(`${removedCount} sold-out item${removedCount > 1 ? "s" : ""} removed`);
         toast.warning("Your bag was updated", {
@@ -101,11 +100,7 @@ function CheckoutPage() {
               <div key={l.variantId} className="flex items-center gap-4 p-4">
                 <div className="h-16 w-16 overflow-hidden rounded bg-secondary">
                   {l.image && (
-                    <img
-                      src={l.image}
-                      alt={l.productName}
-                      className="h-full w-full object-cover"
-                    />
+                    <img src={l.image} alt={l.productName} className="h-full w-full object-cover" />
                   )}
                 </div>
                 <div className="flex-1">

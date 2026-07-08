@@ -180,10 +180,7 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
         String(Math.round(l.unitPrice * 100)),
       );
       params.set(`line_items[${i}][price_data][product_data][name]`, l.productName);
-      params.set(
-        `line_items[${i}][price_data][product_data][description]`,
-        l.label,
-      );
+      params.set(`line_items[${i}][price_data][product_data][description]`, l.label);
       if (l.image) {
         params.set(`line_items[${i}][price_data][product_data][images][0]`, l.image);
       }
@@ -197,15 +194,16 @@ export const createCheckoutSession = createServerFn({ method: "POST" })
       },
       body: params.toString(),
     });
-    const session = (await res.json()) as { id?: string; url?: string; error?: { message: string } };
+    const session = (await res.json()) as {
+      id?: string;
+      url?: string;
+      error?: { message: string };
+    };
     if (!res.ok || !session.url) {
       throw new Error(session.error?.message ?? "Could not start checkout.");
     }
 
-    await supabaseAdmin
-      .from("orders")
-      .update({ stripe_session_id: session.id })
-      .eq("id", order.id);
+    await supabaseAdmin.from("orders").update({ stripe_session_id: session.id }).eq("id", order.id);
 
     return { url: session.url };
   });
@@ -234,7 +232,12 @@ export interface MyOrder {
   total: number;
   currency: string;
   created_at: string;
-  items: { product_name: string; variant_label: string | null; quantity: number; unit_price: number }[];
+  items: {
+    product_name: string;
+    variant_label: string | null;
+    quantity: number;
+    unit_price: number;
+  }[];
 }
 
 /** Lists the caller's own orders with their line items, newest first. */
@@ -266,4 +269,3 @@ export const listMyOrders = createServerFn({ method: "GET" })
       })),
     }));
   });
-

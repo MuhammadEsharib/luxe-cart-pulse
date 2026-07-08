@@ -41,8 +41,8 @@ export class ErrorBoundary extends Component<Props, State> {
       <div className="mx-auto flex max-w-md flex-col items-center gap-4 px-4 py-16 text-center">
         <h2 className="font-display text-2xl">Something went wrong</h2>
         <p className="text-sm text-muted-foreground">
-          We hit an unexpected error{this.props.label ? ` in ${this.props.label}` : ""}.
-          You can try again.
+          We hit an unexpected error{this.props.label ? ` in ${this.props.label}` : ""}. You can try
+          again.
         </p>
         <Button className="rounded-full" onClick={this.handleReset}>
           Try again
