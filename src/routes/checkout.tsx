@@ -10,12 +10,17 @@ import {
 } from "@/features/checkout/api/checkout.functions";
 import { formatPrice } from "@/lib/format";
 import { Button } from "@/components/ui/button";
+import { ErrorBoundary } from "@/components/error-boundary";
 
 export const Route = createFileRoute("/checkout")({
   head: () => ({
     meta: [{ title: "Checkout — Swoosh" }],
   }),
-  component: CheckoutPage,
+  component: () => (
+    <ErrorBoundary label="checkout">
+      <CheckoutPage />
+    </ErrorBoundary>
+  ),
 });
 
 function CheckoutPage() {
