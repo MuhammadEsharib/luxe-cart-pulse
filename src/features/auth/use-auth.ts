@@ -19,13 +19,19 @@ export function useAuth(): AuthState {
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
       setState({ user: session?.user ?? null, session, loading: false });
     });
-    supabase.auth.getSession().then(({ data }) => {
-      setState({
-        user: data.session?.user ?? null,
-        session: data.session,
-        loading: false,
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        setState({
+          user: data.session?.user ?? null,
+          session: data.session,
+          loading: false,
+        });
+      })
+      .catch(() => {
+        // A stale/expired guest refresh token throws here; treat as signed out.
+        setState({ user: null, session: null, loading: false });
       });
-    });
     return () => sub.subscription.unsubscribe();
   }, []);
 
