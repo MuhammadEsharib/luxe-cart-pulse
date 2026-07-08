@@ -2,6 +2,77 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
+const validateSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        variantId: z.string().uuid(),
+        quantity: z.number().int().min(1).max(20),
+      }),
+    )
+    .max(50),
+});
+
+export interface CartValidationLine {
+  variantId: string;
+  requested: number;
+  available: number;
+  /** Clamped quantity the client should apply (0 means remove). */
+  adjusted: number;
+  productName: string;
+}
+
+export interface CartValidationResult {
+  /** True when every line can be fulfilled exactly as requested. */
+  ok: boolean;
+  lines: CartValidationLine[];
+  /** Variant ids that must be removed (out of stock or no longer available). */
+  removed: string[];
+}
+
+/**
+ * Atomic pre-flight inventory check run immediately before creating a Stripe
+ * Checkout Session. Verifies live stock against the requested quantities and
+ * returns a reconciled plan the client applies to its cart before redirecting.
+ */
+export const validateCart = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => validateSchema.parse(input))
+  .handler(async ({ data }): Promise<CartValidationResult> => {
+    if (data.items.length === 0) {
+      return { ok: true, lines: [], removed: [] };
+    }
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const variantIds = data.items.map((i) => i.variantId);
+    const { data: variants, error } = await supabaseAdmin
+      .from("product_variants")
+      .select("id, stock, products(name)")
+      .in("id", variantIds);
+    if (error) throw new Error(error.message);
+
+    const byId = new Map((variants ?? []).map((v) => [v.id, v]));
+    const lines: CartValidationLine[] = [];
+    const removed: string[] = [];
+    let ok = true;
+
+    for (const item of data.items) {
+      const v = byId.get(item.variantId);
+      const available = v ? v.stock : 0;
+      const adjusted = Math.max(0, Math.min(item.quantity, available));
+      if (adjusted !== item.quantity) ok = false;
+      if (adjusted === 0) removed.push(item.variantId);
+      lines.push({
+        variantId: item.variantId,
+        requested: item.quantity,
+        available,
+        adjusted,
+        productName: v?.products?.name ?? "an item",
+      });
+    }
+
+    return { ok, lines, removed };
+  });
+
 const checkoutSchema = z.object({
   items: z
     .array(
