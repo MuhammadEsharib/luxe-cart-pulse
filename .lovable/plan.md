@@ -1,90 +1,49 @@
-# Nike-Inspired Ecommerce — Foundation Phase
+# Checkout Hardening, Catalog Expansion & Build Quality
 
-A note on stack: this project runs on **TanStack Start (React 19 + Vite + TypeScript)** with **Lovable Cloud (Supabase)**. Per your answers, we use **Supabase Auth** (not Clerk), **built-in Stripe**, and **built-in email**. Server logic uses **TanStack server functions / server routes** (not Edge Functions). Hosting is Lovable (not Vercel). Everything else from your spec maps cleanly.
+Mapping your intent onto this project's real stack: cart state is **Zustand** (not Redux), server logic is **TanStack `createServerFn`** (not Vercel/Express), env is **Vite + Lovable Cloud** (not `NEXT_PUBLIC`), and hosting is Lovable's Cloudflare Workers (the "zero-cost deploy" is already the platform). I'll implement the substance of each item; a couple of literal sub-items (Vercel config, Redux) are N/A and folded into equivalents.
 
-This first build delivers a production-grade foundation. Cart, checkout, admin, and emails follow in sequenced follow-ups.
+## 1. Pre-Checkout Inventory Validation & Reconciliation
 
-## What this phase delivers
+Add a `validateCart` server function in `checkout.functions.ts` (before the existing `createCheckoutSession`):
 
-1. Lovable Cloud enabled (Postgres + Storage + Auth + RLS).
-2. Full normalized database schema with indexes, constraints, and RLS.
-3. Supabase Auth (email/password + Google) with a roles table for admin.
-4. Nike-inspired design system (bold black/white, strong type, Framer Motion).
-5. Storefront core: cinematic **Home**, **Product listing** (filters/sort/pagination), **Product detail** (gallery, variants, size selection).
-6. Data layer with TanStack Query + server functions; Zustand wired for UI state (cart drawer/modals) ready for the next phase.
+- Accepts the cart line items (`variantId`, `quantity`).
+- Queries live `product_variants.stock` for all variant IDs in one round-trip.
+- Reconciles each line to `min(requested, stock)`; drops lines whose stock is 0; returns a structured result:
+  ```text
+  { ok: boolean, lines: [{variantId, requested, available, adjusted}], removed: [...] }
+  ```
+- This reuses the same clamp logic already in the cart store/merge algorithm.
 
-## Database schema
+In `checkout.tsx` `handlePay()`:
+- Call `validateCart` first. If any line was adjusted or removed, apply the corrections to the Zustand store (`setQuantity`/`removeLine`), fire a `toast` explaining exactly what changed, and **abort** the redirect so the user can review.
+- Only when `ok` is true proceed to `createCheckoutSession`.
 
-UUID PKs, `created_at`/`updated_at` everywhere, FKs with sensible cascades, indexes on lookup/filter columns.
+`createCheckoutSession` already recomputes prices/stock server-side and will keep its throw-based guard as the last line of defense (so it stays safe even if the client skips validation).
 
-- `profiles` — id (= auth.users.id), display_name, avatar_url
-- `user_roles` — user_id, role enum (`admin`,`customer`) — separate table, `has_role()` security-definer fn
-- `categories` — name, slug (unique), description
-- `products` — name, slug (unique), description, base_price, category_id, brand, gender, is_active, featured
-- `product_variants` — product_id, size, color, sku (unique), stock, price_override
-- `product_images` — product_id, url, alt, position, is_primary
-- `wishlist` — user_id, product_id (unique pair)
-- `reviews` — product_id, user_id, rating (1–5), title, body
-- `carts` / `cart_items` — persistent cart (used next phase)
-- `orders` / `order_items` — created via Stripe webhook (next phase)
+## 2. Catalog Expansion
 
-Each table gets explicit GRANTs plus RLS.
+Expand seed data via a **migration** (idempotent upserts keyed on slug/SKU) — data seeding belongs in a migration per platform rules:
 
-## RLS policy model
+- Grow to ~30 products spread evenly across the existing categories (Running, Basketball, Training, Lifestyle) plus add a couple of new logical categories (e.g. Skateboarding, Kids).
+- Each product: structured name, rich description, brand, gender, `base_price`, `featured` flag, 1–2 image URLs, and multiple variants each with a unique SKU, size, color, and varied stock counts (including a few low/zero-stock variants so the validation in item 1 is demonstrable).
+- Images use stable external URLs (Unsplash) so no asset pipeline is needed.
+- Frontend grid, filter sidebar, and category nav already render dynamically from `listProducts`/`getProductFacets`/`listCategories`, so no layout changes are needed — I'll verify facets (sizes/colors/price range) still render cleanly with the larger dataset.
 
-- Products/variants/images/categories → **public read** (anon + authenticated); writes admin-only via `has_role(auth.uid(),'admin')`.
-- Wishlist, carts, orders → **owner-only** (`user_id = auth.uid()`).
-- Reviews → public read; insert/update/delete by owner.
-- `user_roles` → readable by the user; managed by admin/service role.
-- All writes require authentication.
+## 3. Error Resolution & Code Quality
 
-## Auth flow (Supabase)
+- Add a reusable `ErrorBoundary` component and wrap the cart drawer and checkout/success routes so a render error shows a graceful fallback instead of a white screen.
+- Silence the benign auth noise: the "Invalid Refresh Token" / "Failed to fetch" logs come from a stale guest session; handle the refresh error in the auth listener so it clears the session quietly instead of throwing to console.
+- Run `tsgo --noEmit` and ESLint; fix any `any`/warnings surfaced (build currently already typechecks clean).
 
-- Native email/password + Google sign-in via the Lovable broker.
-- Integration-managed `_authenticated/route.tsx` gate; admin area gated by `has_role`.
-- Server functions use `requireSupabaseAuth`; `attachSupabaseAuth` registered in `start.ts`.
+## 4. Build & Env Hygiene
 
-## Frontend architecture (feature-first)
-
-```text
-src/
-  routes/            home, products, products.$slug, auth, _authenticated/*
-  features/          products, cart, wishlist, auth, (orders/checkout/admin later)
-  components/        ui (shadcn), layout (header/footer/nav), shared
-  hooks/
-  lib/               supabase clients, query options, utils
-  store/             zustand (cart drawer, modals, mobile nav)
-  types/
-```
-
-- **Server state** → TanStack Query (`ensureQueryData` in loaders + `useSuspenseQuery`).
-- **UI state** → Zustand (cart drawer, modals, theme).
-- Data fetching via `createServerFn` (public reads elevated through `supabaseAdmin` scoped by WHERE; owner reads via `requireSupabaseAuth`).
-
-## Design system
-
-- `src/styles.css` tokens in oklch: near-black/white dominant, single accent, large radius scale, elegant shadows.
-- Bold display typography hierarchy, generous whitespace.
-- Framer Motion: page transitions, hover/scroll micro-interactions, animated product cards.
-- Skeleton loaders, lazy-loaded images, responsive across breakpoints.
-
-## Pages built this phase
-
-- **Home** — full-bleed cinematic hero, featured products, category showcase, motion-rich sections.
-- **Products** — grid with category/size/price filters, sort, pagination/infinite scroll, skeletons.
-- **Product detail** — image gallery, variant + size selector with stock state, add-to-wishlist, reviews summary.
-- **Auth** — sign in / sign up (email + Google).
-
-Seed data (sample categories, products, variants, images) so the storefront is populated immediately.
+- Confirm secret/public env separation is already correct (`VITE_*` public, `process.env.*` server-only secrets like `STRIPE_SECRET_KEY`) — audit and document, no key moves.
+- Lazy-load heavy non-critical route chunks where it helps (checkout/success) via route-level code splitting.
+- Verify the production build completes clean (the platform build runs automatically).
 
 ## Technical notes
+- New server fn lives in the existing `src/features/checkout/api/checkout.functions.ts` (keeps helpers inside handlers to satisfy the serverFn split transform).
+- Reconciliation reuses `useCartStore` actions already present (`setQuantity`, `removeLine`, `replaceLines`).
+- Catalog changes are a single additive migration; no schema changes to existing tables beyond possibly adding categories rows.
 
-- `og:image` only on leaf routes; per-route `head()` metadata for SEO.
-- Strict TypeScript; every import resolves before build.
-- Stripe checkout/webhook, order creation, transactional emails, cart persistence, and the admin dashboard are scoped as the next phases on top of this schema.
-
-## Follow-up phases
-
-1. ✅ **Cart + Stripe checkout (done)** — server-priced Stripe Checkout Session, pending→paid order flow, signed webhook (`/api/public/stripe-webhook`) that confirms payment, decrements stock, and clears the cart. Success page polls order status; account page shows order history.
-2. Order tracking detail + built-in transactional emails (order confirmation, shipping, welcome).
-3. Admin dashboard (product/inventory/order/category CRUD + analytics).
+Confirm and I'll implement, starting with items 1 and 2.

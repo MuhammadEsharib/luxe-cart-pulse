@@ -2,17 +2,22 @@ import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { selectCartTotal, useCartStore } from "@/store/cart";
+import { useCartStore } from "@/store/cart";
 import { useAuth } from "@/features/auth/use-auth";
-import { createCheckoutSession } from "@/features/checkout/api/checkout.functions";
+import { createCheckoutSession, validateCart } from "@/features/checkout/api/checkout.functions";
 import { formatPrice } from "@/lib/format";
 import { Button } from "@/components/ui/button";
+import { ErrorBoundary } from "@/components/error-boundary";
 
 export const Route = createFileRoute("/checkout")({
   head: () => ({
     meta: [{ title: "Checkout — Swoosh" }],
   }),
-  component: CheckoutPage,
+  component: () => (
+    <ErrorBoundary label="checkout">
+      <CheckoutPage />
+    </ErrorBoundary>
+  ),
 });
 
 function CheckoutPage() {
@@ -21,12 +26,49 @@ function CheckoutPage() {
   const lines = useCartStore((s) => s.lines);
   const total = lines.reduce((n, l) => n + l.quantity * l.unitPrice, 0);
   const startCheckout = useServerFn(createCheckoutSession);
+  const checkStock = useServerFn(validateCart);
+  const setQuantity = useCartStore((s) => s.setQuantity);
+  const removeLine = useCartStore((s) => s.removeLine);
   const [submitting, setSubmitting] = useState(false);
 
   async function handlePay() {
     if (!user) return;
     setSubmitting(true);
     try {
+      // Atomic pre-flight inventory check before creating the Stripe session.
+      const result = await checkStock({
+        data: {
+          items: lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })),
+        },
+      });
+
+      if (!result.ok) {
+        // Reconcile the cart to the live inventory and notify the user.
+        for (const line of result.lines) {
+          if (line.adjusted === 0) {
+            removeLine(line.variantId);
+          } else if (line.adjusted !== line.requested) {
+            setQuantity(line.variantId, line.adjusted);
+          }
+        }
+        const removedCount = result.removed.length;
+        const reducedCount = result.lines.filter(
+          (l) => l.adjusted > 0 && l.adjusted !== l.requested,
+        ).length;
+        const parts: string[] = [];
+        if (reducedCount > 0)
+          parts.push(
+            `${reducedCount} item${reducedCount > 1 ? "s" : ""} reduced to available stock`,
+          );
+        if (removedCount > 0)
+          parts.push(`${removedCount} sold-out item${removedCount > 1 ? "s" : ""} removed`);
+        toast.warning("Your bag was updated", {
+          description: `${parts.join(" · ")}. Please review before paying.`,
+        });
+        setSubmitting(false);
+        return;
+      }
+
       const { url } = await startCheckout({
         data: {
           items: lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })),
@@ -58,11 +100,7 @@ function CheckoutPage() {
               <div key={l.variantId} className="flex items-center gap-4 p-4">
                 <div className="h-16 w-16 overflow-hidden rounded bg-secondary">
                   {l.image && (
-                    <img
-                      src={l.image}
-                      alt={l.productName}
-                      className="h-full w-full object-cover"
-                    />
+                    <img src={l.image} alt={l.productName} className="h-full w-full object-cover" />
                   )}
                 </div>
                 <div className="flex-1">
