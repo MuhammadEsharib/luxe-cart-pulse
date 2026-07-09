@@ -1,49 +1,45 @@
-# Checkout Hardening, Catalog Expansion & Build Quality
+# Complete the Swoosh store: cart persistence, review modal & company pages
 
-Mapping your intent onto this project's real stack: cart state is **Zustand** (not Redux), server logic is **TanStack `createServerFn`** (not Vercel/Express), env is **Vite + Lovable Cloud** (not `NEXT_PUBLIC`), and hosting is Lovable's Cloudflare Workers (the "zero-cost deploy" is already the platform). I'll implement the substance of each item; a couple of literal sub-items (Vercel config, Redux) are N/A and folded into equivalents.
+## 1. Persist reconciled cart back to the backend
 
-## 1. Pre-Checkout Inventory Validation & Reconciliation
+Currently `handlePay()` in `src/routes/checkout.tsx` adjusts the Zustand store when `validateCart` reports differences, but it doesn't push those adjusted quantities to the DB — the debounced `CartSync` effect only runs from the cart drawer context, not the checkout page, so the server cart can stay out of sync.
 
-Add a `validateCart` server function in `checkout.functions.ts` (before the existing `createCheckoutSession`):
+- After reconciling the store, explicitly call `saveCart` (already exists in `src/features/cart/api/cart.functions.ts`) with the final adjusted lines so DB quantities match what the user reviewed.
+- Wire `saveCart` via `useServerFn` in the checkout component.
 
-- Accepts the cart line items (`variantId`, `quantity`).
-- Queries live `product_variants.stock` for all variant IDs in one round-trip.
-- Reconciles each line to `min(requested, stock)`; drops lines whose stock is 0; returns a structured result:
-  ```text
-  { ok: boolean, lines: [{variantId, requested, available, adjusted}], removed: [...] }
-  ```
-- This reuses the same clamp logic already in the cart store/merge algorithm.
+## 2. Cart review / confirmation modal
 
-In `checkout.tsx` `handlePay()`:
-- Call `validateCart` first. If any line was adjusted or removed, apply the corrections to the Zustand store (`setQuantity`/`removeLine`), fire a `toast` explaining exactly what changed, and **abort** the redirect so the user can review.
-- Only when `ok` is true proceed to `createCheckoutSession`.
+Add a modal that summarizes inventory auto-adjustments and requires explicit confirmation before the Stripe redirect.
 
-`createCheckoutSession` already recomputes prices/stock server-side and will keep its throw-based guard as the last line of defense (so it stays safe even if the client skips validation).
+- New component `src/features/checkout/components/cart-review-dialog.tsx` built on the existing `src/components/ui/dialog.tsx`.
+- Flow in `checkout.tsx`:
+  1. User clicks Pay → run `validateCart`.
+  2. If `ok` is false: apply adjustments to the store, persist via `saveCart`, then open the review dialog listing each changed line (reduced quantities and removed sold-out items with before/after numbers). No auto-redirect.
+  3. Dialog has "Continue to payment" (re-validates, then calls `createCheckoutSession` and redirects) and "Keep reviewing" (closes).
+  4. If `ok` is true on the first check: proceed straight to Stripe (optionally a lightweight confirm step — will keep the direct path to avoid friction unless changes exist).
+- Replace the current inline `toast.warning` reconciliation with the dialog, keeping a toast only as a secondary signal.
 
-## 2. Catalog Expansion
+## 3. Company/content pages
 
-Expand seed data via a **migration** (idempotent upserts keyed on slug/SKU) — data seeding belongs in a migration per platform rules:
+Create real, filled-out routes and fix the footer links that currently point to `/` or `/products`.
 
-- Grow to ~30 products spread evenly across the existing categories (Running, Basketball, Training, Lifestyle) plus add a couple of new logical categories (e.g. Skateboarding, Kids).
-- Each product: structured name, rich description, brand, gender, `base_price`, `featured` flag, 1–2 image URLs, and multiple variants each with a unique SKU, size, color, and varied stock counts (including a few low/zero-stock variants so the validation in item 1 is demonstrable).
-- Images use stable external URLs (Unsplash) so no asset pipeline is needed.
-- Frontend grid, filter sidebar, and category nav already render dynamically from `listProducts`/`getProductFacets`/`listCategories`, so no layout changes are needed — I'll verify facets (sizes/colors/price range) still render cleanly with the larger dataset.
+New route files under `src/routes/`, each with proper `head()` metadata (title, description, og tags) and semantic content:
+- `contact.tsx` — `/contact`: intro, contact methods (email/phone/hours), and a simple contact form (client-side; submit shows a success toast — no backend unless you want messages stored).
+- `our-story.tsx` — `/our-story`: brand narrative, mission, milestones.
+- `careers.tsx` — `/careers`: culture blurb, benefits, sample open roles list.
+- `sustainability.tsx` — `/sustainability`: commitments, materials, goals.
+- `press.tsx` — `/press`: press releases list, media contact, brand assets note.
 
-## 3. Error Resolution & Code Quality
+Then update `src/components/layout/footer.tsx` so About column links go to `/our-story`, `/careers`, `/sustainability`, `/press`, and Help → Contact goes to `/contact`.
 
-- Add a reusable `ErrorBoundary` component and wrap the cart drawer and checkout/success routes so a render error shows a graceful fallback instead of a white screen.
-- Silence the benign auth noise: the "Invalid Refresh Token" / "Failed to fetch" logs come from a stale guest session; handle the refresh error in the auth listener so it clears the session quietly instead of throwing to console.
-- Run `tsgo --noEmit` and ESLint; fix any `any`/warnings surfaced (build currently already typechecks clean).
+## 4. Polish & verify
 
-## 4. Build & Env Hygiene
-
-- Confirm secret/public env separation is already correct (`VITE_*` public, `process.env.*` server-only secrets like `STRIPE_SECRET_KEY`) — audit and document, no key moves.
-- Lazy-load heavy non-critical route chunks where it helps (checkout/success) via route-level code splitting.
-- Verify the production build completes clean (the platform build runs automatically).
+- Ensure all pages render inside existing Header/Footer layout and match the current design tokens (font-display headings, muted-foreground body, rounded-full buttons).
+- Run `tsgo --noEmit` and a production build; drive the checkout + new pages via Playwright to confirm no runtime errors.
 
 ## Technical notes
-- New server fn lives in the existing `src/features/checkout/api/checkout.functions.ts` (keeps helpers inside handlers to satisfy the serverFn split transform).
-- Reconciliation reuses `useCartStore` actions already present (`setQuantity`, `removeLine`, `replaceLines`).
-- Catalog changes are a single additive migration; no schema changes to existing tables beyond possibly adding categories rows.
-
-Confirm and I'll implement, starting with items 1 and 2.
+- `saveCart` and `validateCart` already exist; no new server functions or DB schema changes needed.
+- Contact form is presentation-only by default (toast on submit). If you'd like messages actually stored/emailed, tell me and I'll add a `contact_messages` table + server function or a Resend email.
+</content>
+<summary>Persist reconciled cart to backend, add a cart-review confirmation modal before Stripe, and build out Contact/Our Story/Careers/Sustainability/Press pages with fixed footer links.</summary>
+</invoke>
