@@ -14,18 +14,16 @@ const columns = [
     title: "Help",
     links: [
       { label: "Order Status", to: "/account" as const },
-      { label: "Shipping", to: "/products" as const },
-      { label: "Returns", to: "/products" as const },
-      { label: "Contact", to: "/products" as const },
+      { label: "Contact", to: "/contact" as const },
     ],
   },
   {
     title: "About",
     links: [
-      { label: "Our Story", to: "/" as const },
-      { label: "Careers", to: "/" as const },
-      { label: "Sustainability", to: "/" as const },
-      { label: "Press", to: "/" as const },
+      { label: "Our Story", to: "/our-story" as const },
+      { label: "Careers", to: "/careers" as const },
+      { label: "Sustainability", to: "/sustainability" as const },
+      { label: "Press", to: "/press" as const },
     ],
   },
 ];

@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as SustainabilityRouteImport } from './routes/sustainability'
+import { Route as PressRouteImport } from './routes/press'
 import { Route as OurStoryRouteImport } from './routes/our-story'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as CheckoutRouteImport } from './routes/checkout'
@@ -25,6 +26,11 @@ import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api/public/
 const SustainabilityRoute = SustainabilityRouteImport.update({
   id: '/sustainability',
   path: '/sustainability',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PressRoute = PressRouteImport.update({
+  id: '/press',
+  path: '/press',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OurStoryRoute = OurStoryRouteImport.update({
@@ -91,6 +97,7 @@ export interface FileRoutesByFullPath {
   '/checkout': typeof CheckoutRouteWithChildren
   '/contact': typeof ContactRoute
   '/our-story': typeof OurStoryRoute
+  '/press': typeof PressRoute
   '/sustainability': typeof SustainabilityRoute
   '/checkout/success': typeof CheckoutSuccessRoute
   '/products/$slug': typeof ProductsSlugRoute
@@ -105,6 +112,7 @@ export interface FileRoutesByTo {
   '/checkout': typeof CheckoutRouteWithChildren
   '/contact': typeof ContactRoute
   '/our-story': typeof OurStoryRoute
+  '/press': typeof PressRoute
   '/sustainability': typeof SustainabilityRoute
   '/checkout/success': typeof CheckoutSuccessRoute
   '/products/$slug': typeof ProductsSlugRoute
@@ -120,6 +128,7 @@ export interface FileRoutesById {
   '/checkout': typeof CheckoutRouteWithChildren
   '/contact': typeof ContactRoute
   '/our-story': typeof OurStoryRoute
+  '/press': typeof PressRoute
   '/sustainability': typeof SustainabilityRoute
   '/checkout/success': typeof CheckoutSuccessRoute
   '/products/$slug': typeof ProductsSlugRoute
@@ -136,6 +145,7 @@ export interface FileRouteTypes {
     | '/checkout'
     | '/contact'
     | '/our-story'
+    | '/press'
     | '/sustainability'
     | '/checkout/success'
     | '/products/$slug'
@@ -150,6 +160,7 @@ export interface FileRouteTypes {
     | '/checkout'
     | '/contact'
     | '/our-story'
+    | '/press'
     | '/sustainability'
     | '/checkout/success'
     | '/products/$slug'
@@ -164,6 +175,7 @@ export interface FileRouteTypes {
     | '/checkout'
     | '/contact'
     | '/our-story'
+    | '/press'
     | '/sustainability'
     | '/checkout/success'
     | '/products/$slug'
@@ -179,6 +191,7 @@ export interface RootRouteChildren {
   CheckoutRoute: typeof CheckoutRouteWithChildren
   ContactRoute: typeof ContactRoute
   OurStoryRoute: typeof OurStoryRoute
+  PressRoute: typeof PressRoute
   SustainabilityRoute: typeof SustainabilityRoute
   ProductsSlugRoute: typeof ProductsSlugRoute
   ProductsIndexRoute: typeof ProductsIndexRoute
@@ -192,6 +205,13 @@ declare module '@tanstack/react-router' {
       path: '/sustainability'
       fullPath: '/sustainability'
       preLoaderRoute: typeof SustainabilityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/press': {
+      id: '/press'
+      path: '/press'
+      fullPath: '/press'
+      preLoaderRoute: typeof PressRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/our-story': {
@@ -294,6 +314,7 @@ const rootRouteChildren: RootRouteChildren = {
   CheckoutRoute: CheckoutRouteWithChildren,
   ContactRoute: ContactRoute,
   OurStoryRoute: OurStoryRoute,
+  PressRoute: PressRoute,
   SustainabilityRoute: SustainabilityRoute,
   ProductsSlugRoute: ProductsSlugRoute,
   ProductsIndexRoute: ProductsIndexRoute,
