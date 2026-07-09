@@ -6,10 +6,10 @@ import { useAuth } from "@/features/auth/use-auth";
 import { cn } from "@/lib/utils";
 
 const navItems = [
-  { label: "New & Featured", to: "/products" as const, search: { sort: "newest" } },
-  { label: "Men", to: "/products" as const, search: { gender: "men" } },
-  { label: "Women", to: "/products" as const, search: { gender: "women" } },
-  { label: "Kids", to: "/products" as const, search: { gender: "kids" } },
+  { label: "New & Featured", to: "/products" as const, search: { sort: "newest" as const } },
+  { label: "Men", to: "/products" as const, search: { gender: "men" as const } },
+  { label: "Women", to: "/products" as const, search: { gender: "women" as const } },
+  { label: "Kids", to: "/products" as const, search: { gender: "kids" as const } },
 ];
 
 export function Header() {
