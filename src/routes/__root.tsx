@@ -88,14 +88,22 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Lovable App" },
-      { name: "description", content: "Lovable Generated Project" },
-      { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Lovable App" },
-      { property: "og:description", content: "Lovable Generated Project" },
+      { title: "Swoosh — Move With Purpose" },
+      {
+        name: "description",
+        content:
+          "Shop performance running, basketball, training, and lifestyle footwear. Engineered for athletes, designed for everyone.",
+      },
+      { name: "author", content: "Swoosh" },
+      { property: "og:title", content: "Swoosh — Move With Purpose" },
+      {
+        property: "og:description",
+        content: "Premium athletic footwear engineered for performance.",
+      },
       { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-      { name: "twitter:site", content: "@Lovable" },
+      { property: "og:site_name", content: "Swoosh" },
+      { name: "twitter:card", content: "summary_large_image" },
+
     ],
     links: [
       {
