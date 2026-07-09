@@ -98,12 +98,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:title", content: "Swoosh — Move With Purpose" },
       {
         property: "og:description",
-        content: "Premium athletic footwear engineered for performance.",
+        content: "Shop performance running, basketball, training, and lifestyle footwear. Engineered for athletes, designed for everyone.",
       },
       { property: "og:type", content: "website" },
       { property: "og:site_name", content: "Swoosh" },
       { name: "twitter:card", content: "summary_large_image" },
 
+      { name: "twitter:title", content: "Swoosh — Move With Purpose" },
+      { name: "twitter:description", content: "Shop performance running, basketball, training, and lifestyle footwear. Engineered for athletes, designed for everyone." },
+      { property: "og:image", content: "https://images.unsplash.com/photo-1552346154-21d32810aba3?w=1200&q=80" },
+      { name: "twitter:image", content: "https://images.unsplash.com/photo-1552346154-21d32810aba3?w=1200&q=80" },
     ],
     links: [
       {

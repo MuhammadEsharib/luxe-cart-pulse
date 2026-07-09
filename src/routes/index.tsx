@@ -24,7 +24,7 @@ export const Route = createFileRoute("/")({
       { property: "og:title", content: "Swoosh — Move With Purpose" },
       {
         property: "og:description",
-        content: "Premium athletic footwear engineered for performance.",
+        content: "Shop performance running, basketball, training, and lifestyle footwear. Engineered for athletes, designed for everyone.",
       },
       {
         property: "og:image",
