@@ -28,12 +28,11 @@ export const Route = createFileRoute("/sitemap.xml")({
         const entries: SitemapEntry[] = [...STATIC_ENTRIES];
 
         try {
-          const supabase = createClient<Database>(
-            process.env.SUPABASE_URL!,
-            process.env.SUPABASE_PUBLISHABLE_KEY!,
-            { auth: { storage: undefined, persistSession: false, autoRefreshToken: false } },
-          );
-          const { data } = await supabase.from("products").select("slug");
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          const { data } = await supabaseAdmin
+            .from("products")
+            .select("slug")
+            .eq("is_active", true);
           for (const p of data ?? []) {
             if (p.slug) {
               entries.push({ path: `/products/${p.slug}`, changefreq: "weekly", priority: "0.8" });
@@ -42,6 +41,7 @@ export const Route = createFileRoute("/sitemap.xml")({
         } catch {
           /* fall back to static entries if the catalog can't be read */
         }
+
 
         const urls = entries.map((e) =>
           [
