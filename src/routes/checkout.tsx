@@ -4,10 +4,16 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { useCartStore } from "@/store/cart";
 import { useAuth } from "@/features/auth/use-auth";
-import { createCheckoutSession, validateCart } from "@/features/checkout/api/checkout.functions";
+import {
+  createCheckoutSession,
+  validateCart,
+  type CartValidationResult,
+} from "@/features/checkout/api/checkout.functions";
+import { saveCart } from "@/features/cart/api/cart.functions";
 import { formatPrice } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { ErrorBoundary } from "@/components/error-boundary";
+import { CartReviewDialog } from "@/features/checkout/components/cart-review-dialog";
 
 export const Route = createFileRoute("/checkout")({
   head: () => ({
@@ -27,9 +33,50 @@ function CheckoutPage() {
   const total = lines.reduce((n, l) => n + l.quantity * l.unitPrice, 0);
   const startCheckout = useServerFn(createCheckoutSession);
   const checkStock = useServerFn(validateCart);
+  const persistCart = useServerFn(saveCart);
   const setQuantity = useCartStore((s) => s.setQuantity);
   const removeLine = useCartStore((s) => s.removeLine);
   const [submitting, setSubmitting] = useState(false);
+  const [reviewResult, setReviewResult] = useState<CartValidationResult | null>(null);
+  const [reviewOpen, setReviewOpen] = useState(false);
+
+  /** Reconcile local + server cart to a validation result. */
+  async function reconcile(result: CartValidationResult) {
+    for (const line of result.lines) {
+      if (line.adjusted === 0) {
+        removeLine(line.variantId);
+      } else if (line.adjusted !== line.requested) {
+        setQuantity(line.variantId, line.adjusted);
+      }
+    }
+    // Persist the reconciled quantities so the server cart matches the UI.
+    const nextLines = useCartStore.getState().lines;
+    try {
+      await persistCart({
+        data: {
+          items: nextLines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })),
+        },
+      });
+    } catch {
+      /* non-fatal: local cart is still correct */
+    }
+  }
+
+  /** Create the Stripe session from the current cart and redirect. */
+  async function redirectToStripe() {
+    const current = useCartStore.getState().lines;
+    if (current.length === 0) {
+      toast.error("Your bag is empty.");
+      return;
+    }
+    const { url } = await startCheckout({
+      data: {
+        items: current.map((l) => ({ variantId: l.variantId, quantity: l.quantity })),
+        origin: window.location.origin,
+      },
+    });
+    window.location.href = url;
+  }
 
   async function handlePay() {
     if (!user) return;
@@ -43,39 +90,41 @@ function CheckoutPage() {
       });
 
       if (!result.ok) {
-        // Reconcile the cart to the live inventory and notify the user.
-        for (const line of result.lines) {
-          if (line.adjusted === 0) {
-            removeLine(line.variantId);
-          } else if (line.adjusted !== line.requested) {
-            setQuantity(line.variantId, line.adjusted);
-          }
-        }
-        const removedCount = result.removed.length;
-        const reducedCount = result.lines.filter(
-          (l) => l.adjusted > 0 && l.adjusted !== l.requested,
-        ).length;
-        const parts: string[] = [];
-        if (reducedCount > 0)
-          parts.push(
-            `${reducedCount} item${reducedCount > 1 ? "s" : ""} reduced to available stock`,
-          );
-        if (removedCount > 0)
-          parts.push(`${removedCount} sold-out item${removedCount > 1 ? "s" : ""} removed`);
-        toast.warning("Your bag was updated", {
-          description: `${parts.join(" · ")}. Please review before paying.`,
-        });
+        await reconcile(result);
+        setReviewResult(result);
+        setReviewOpen(true);
+        toast.warning("Your bag was updated to match available stock.");
         setSubmitting(false);
         return;
       }
 
-      const { url } = await startCheckout({
+      await redirectToStripe();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not start checkout.");
+      setSubmitting(false);
+    }
+  }
+
+  /** Called from the review dialog after the user confirms adjustments. */
+  async function handleConfirmReview() {
+    setSubmitting(true);
+    try {
+      // Re-validate in case stock shifted while the dialog was open.
+      const current = useCartStore.getState().lines;
+      const result = await checkStock({
         data: {
-          items: lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })),
-          origin: window.location.origin,
+          items: current.map((l) => ({ variantId: l.variantId, quantity: l.quantity })),
         },
       });
-      window.location.href = url;
+      if (!result.ok) {
+        await reconcile(result);
+        setReviewResult(result);
+        toast.warning("Stock changed again — please review the updated bag.");
+        setSubmitting(false);
+        return;
+      }
+      setReviewOpen(false);
+      await redirectToStripe();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not start checkout.");
       setSubmitting(false);
@@ -143,6 +192,14 @@ function CheckoutPage() {
           )}
         </div>
       )}
+
+      <CartReviewDialog
+        open={reviewOpen}
+        onOpenChange={setReviewOpen}
+        result={reviewResult}
+        onConfirm={handleConfirmReview}
+        confirming={submitting}
+      />
     </div>
   );
 }
