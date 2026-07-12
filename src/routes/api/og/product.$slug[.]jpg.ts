@@ -18,6 +18,7 @@ export const Route = createFileRoute("/api/og/product/$slug.jpg")({
         const slug = decodeURIComponent(
           url.pathname.replace(/^\/api\/og\/product\//, "").replace(/\.jpg$/, ""),
         );
+        const cacheHeaders = {
           "Cache-Control": "public, max-age=86400, s-maxage=604800",
         };
 
