@@ -35,7 +35,7 @@ export const Route = createFileRoute("/api/og/product/$slug.jpg")({
           const { data } = await supabaseAdmin
             .from("products")
             .select("id, product_images(url, is_primary, position)")
-            .eq("slug", params.slug)
+            .eq("slug", slug)
             .eq("is_active", true)
             .maybeSingle();
 
