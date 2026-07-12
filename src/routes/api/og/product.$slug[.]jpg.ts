@@ -12,9 +12,12 @@ const FALLBACK = "/og-default.jpg";
 export const Route = createFileRoute("/api/og/product/$slug.jpg")({
   server: {
     handlers: {
-      GET: async ({ params, request }) => {
-        const origin = new URL(request.url).origin;
-        const cacheHeaders = {
+      GET: async ({ request }) => {
+        const url = new URL(request.url);
+        const origin = url.origin;
+        const slug = decodeURIComponent(
+          url.pathname.replace(/^\/api\/og\/product\//, "").replace(/\.jpg$/, ""),
+        );
           "Cache-Control": "public, max-age=86400, s-maxage=604800",
         };
 
