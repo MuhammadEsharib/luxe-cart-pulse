@@ -1,45 +1,37 @@
-# Complete the Swoosh store: cart persistence, review modal & company pages
+# Consistent OG images + SEO/security cleanup
 
-## 1. Persist reconciled cart back to the backend
+## Goal
+Product share previews currently point `og:image` directly at `p.primary_image`, which is empty when a product has no image — so previews fall back to nothing. Serve every product a stable, cacheable OG image URL that always resolves (real image or branded fallback), fix the remaining metadata gaps, and clear the security warning so the build is clean.
 
-Currently `handlePay()` in `src/routes/checkout.tsx` adjusts the Zustand store when `validateCart` reports differences, but it doesn't push those adjusted quantities to the DB — the debounced `CartSync` effect only runs from the cart drawer context, not the checkout page, so the server cart can stay out of sync.
+## 1. Branded fallback OG image
+- Generate a 1200×630 branded Swoosh cover image and place it in `public/` (e.g. `public/og-default.jpg`), so it is served at `/og-default.jpg`. This is the guaranteed fallback whenever a product has no primary image.
 
-- After reconciling the store, explicitly call `saveCart` (already exists in `src/features/cart/api/cart.functions.ts`) with the final adjusted lines so DB quantities match what the user reviewed.
-- Wire `saveCart` via `useServerFn` in the checkout component.
+## 2. Cacheable OG image server route
+- Create `src/routes/api/og/product.$slug[.]jpg.ts` — a server route resolving to `/api/og/product/{slug}.jpg`.
+- Handler: look up the product's primary image (same source as the product loader). If found, `302` redirect to that image URL; otherwise redirect to `/og-default.jpg`.
+- Set `Cache-Control: public, max-age=86400, s-maxage=604800` so crawlers and CDNs cache the result and it never 404s.
+- Result: a single consistent URL shape per product that always returns a valid image.
 
-## 2. Cart review / confirmation modal
+## 3. Absolute, self-referencing product metadata
+In `src/routes/products.$slug.tsx`:
+- Point `og:image` and add `twitter:image` at the built OG URL: `https://luxe-cart-pulse.lovable.app/api/og/product/{slug}.jpg` (always emitted, no conditional).
+- Add `og:url`, `og:type: "product"`, `twitter:card: "summary_large_image"`, `twitter:title`, `twitter:description`.
+- Add a self-referencing `<link rel="canonical">` in `links` pointing at the product URL (leaf route only, per canonical rules).
+- Use the published domain as the absolute base for these URLs.
 
-Add a modal that summarizes inventory auto-adjustments and requires explicit confirmation before the Stripe redirect.
+## 4. Root metadata tidy
+- Leave `__root.tsx` sitewide defaults intact. The root `og:image`/`twitter:image` already use an absolute URL, so product-level tags (which dedupe by property) will correctly override them.
 
-- New component `src/features/checkout/components/cart-review-dialog.tsx` built on the existing `src/components/ui/dialog.tsx`.
-- Flow in `checkout.tsx`:
-  1. User clicks Pay → run `validateCart`.
-  2. If `ok` is false: apply adjustments to the store, persist via `saveCart`, then open the review dialog listing each changed line (reduced quantities and removed sold-out items with before/after numbers). No auto-redirect.
-  3. Dialog has "Continue to payment" (re-validates, then calls `createCheckoutSession` and redirects) and "Keep reviewing" (closes).
-  4. If `ok` is true on the first check: proceed straight to Stripe (optionally a lightweight confirm step — will keep the direct path to avoid friction unless changes exist).
-- Replace the current inline `toast.warning` reconciliation with the dialog, keeping a toast only as a secondary signal.
+## 5. Security warning
+The scanner flags a `SECURITY DEFINER` function executable by signed-in users. The two definer functions are `handle_new_user` (an auth trigger — never meant to be called directly) and `has_role` (the documented RLS helper that must stay callable).
+- Add a migration that `REVOKE EXECUTE ON FUNCTION public.handle_new_user() FROM PUBLIC, anon, authenticated;` (triggers still fire as table owner). Keep `has_role` as-is since RLS policies require authenticated execute; mark that finding as intended.
 
-## 3. Company/content pages
-
-Create real, filled-out routes and fix the footer links that currently point to `/` or `/products`.
-
-New route files under `src/routes/`, each with proper `head()` metadata (title, description, og tags) and semantic content:
-- `contact.tsx` — `/contact`: intro, contact methods (email/phone/hours), and a simple contact form (client-side; submit shows a success toast — no backend unless you want messages stored).
-- `our-story.tsx` — `/our-story`: brand narrative, mission, milestones.
-- `careers.tsx` — `/careers`: culture blurb, benefits, sample open roles list.
-- `sustainability.tsx` — `/sustainability`: commitments, materials, goals.
-- `press.tsx` — `/press`: press releases list, media contact, brand assets note.
-
-Then update `src/components/layout/footer.tsx` so About column links go to `/our-story`, `/careers`, `/sustainability`, `/press`, and Help → Contact goes to `/contact`.
-
-## 4. Polish & verify
-
-- Ensure all pages render inside existing Header/Footer layout and match the current design tokens (font-display headings, muted-foreground body, rounded-full buttons).
-- Run `tsgo --noEmit` and a production build; drive the checkout + new pages via Playwright to confirm no runtime errors.
+## 6. Verify
+- Run `tsgo --noEmit` and a production build (`bun run build`) — must exit 0.
+- Drive the OG endpoint + a product page via Playwright/curl to confirm the image URL resolves (redirects to a real image, and to the fallback for an image-less product).
+- Re-check SEO findings (currently none failing) and confirm the security scan is clean.
 
 ## Technical notes
-- `saveCart` and `validateCart` already exist; no new server functions or DB schema changes needed.
-- Contact form is presentation-only by default (toast on submit). If you'd like messages actually stored/emailed, tell me and I'll add a `contact_messages` table + server function or a Resend email.
-</content>
-<summary>Persist reconciled cart to backend, add a cart-review confirmation modal before Stripe, and build out Contact/Our Story/Careers/Sustainability/Press pages with fixed footer links.</summary>
-</invoke>
+- OG route uses `supabaseAdmin` inside the handler (same pattern as `sitemap[.]xml.ts` and `catalog.functions.ts`), since the products table has no anon grant.
+- `src/routeTree.gen.ts` regenerates automatically — not hand-edited.
+- Crawlers cache previews; a note will be given that shared links refresh on the platform's own schedule.

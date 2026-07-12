@@ -22,27 +22,36 @@ export const Route = createFileRoute("/products/$slug")({
     if (!product) throw notFound();
     return { product };
   },
-  head: ({ loaderData }) => {
+  head: ({ params, loaderData }) => {
     const p = loaderData?.product;
-    if (!p) return { meta: [{ title: "Product — Swoosh" }] };
+    const SITE = "https://luxe-cart-pulse.lovable.app";
+    const pageUrl = `${SITE}/products/${params.slug}`;
+    const ogImage = `${SITE}/api/og/product/${params.slug}.jpg`;
+    if (!p) {
+      return {
+        meta: [{ title: "Product — Swoosh" }, { name: "robots", content: "noindex" }],
+      };
+    }
+    const description = p.description?.slice(0, 155) ?? `Shop the ${p.name} at Swoosh.`;
+    const title = `${p.name} — Swoosh`;
     return {
       meta: [
-        { title: `${p.name} — Swoosh` },
-        {
-          name: "description",
-          content: p.description?.slice(0, 155) ?? `Shop the ${p.name} at Swoosh.`,
-        },
-        { property: "og:title", content: `${p.name} — Swoosh` },
-        {
-          property: "og:description",
-          content: p.description?.slice(0, 155) ?? `Shop the ${p.name}.`,
-        },
-        ...(p.primary_image
-          ? [{ property: "og:image", content: p.primary_image }]
-          : []),
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:type", content: "product" },
+        { property: "og:url", content: pageUrl },
+        { property: "og:image", content: ogImage },
+        { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:title", content: title },
+        { name: "twitter:description", content: description },
+        { name: "twitter:image", content: ogImage },
       ],
+      links: [{ rel: "canonical", href: pageUrl }],
     };
   },
+
   component: ProductDetailPage,
   notFoundComponent: () => (
     <div className="mx-auto max-w-3xl px-6 py-24 text-center">
