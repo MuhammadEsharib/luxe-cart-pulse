@@ -69,9 +69,9 @@ function Hero() {
       {/* Product image, parallax */}
       <motion.img
         style={{ y: scrollYPos }}
-        src="https://images.unsplash.com/photo-1600185365483-26d7a4cc7519?w=1600&q=90"
+        src={heroSneaker}
         alt="Featured performance sneaker"
-        className="pointer-events-none absolute right-[-4%] top-[18%] hidden h-[70vh] w-auto rotate-[-8deg] object-contain drop-shadow-[0_40px_60px_rgba(0,0,0,0.6)] md:block"
+        className="pointer-events-none absolute right-[-6%] top-[8%] hidden h-[92vh] w-auto object-contain md:block"
       />
 
       {/* Corner labels */}
