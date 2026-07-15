@@ -132,34 +132,39 @@ function ProductDetailPage() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-      <nav className="mb-6 text-sm text-muted-foreground">
-        <Link to="/" className="hover:text-foreground">
-          Home
-        </Link>{" "}
-        / <Link to="/products" className="hover:text-foreground">Shop</Link> /{" "}
+    <div className="mx-auto max-w-[1400px] px-5 py-10 sm:px-8">
+      <nav className="mb-8 font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
+        <Link to="/" className="hover:text-foreground">Home</Link>
+        <span className="mx-2">/</span>
+        <Link to="/products" className="hover:text-foreground">Shop</Link>
+        <span className="mx-2">/</span>
         <span className="text-foreground">{product.name}</span>
       </nav>
 
-      <div className="grid gap-10 lg:grid-cols-2">
+      <div className="grid gap-12 lg:grid-cols-[1.2fr_1fr] lg:gap-16">
         <div className="space-y-4">
           <motion.div
             key={activeImage}
             initial={{ opacity: 0.4 }}
             animate={{ opacity: 1 }}
-            className="aspect-square overflow-hidden rounded-lg bg-secondary"
+            transition={{ duration: 0.5 }}
+            className="relative aspect-square overflow-hidden rounded-lg bg-card"
           >
+            <div className="absolute inset-0 radial-glow opacity-60" />
             {product.images[activeImage]?.url ? (
               <img
                 src={product.images[activeImage].url}
                 alt={product.images[activeImage].alt ?? product.name}
-                className="h-full w-full object-cover"
+                className="relative h-full w-full object-cover"
               />
             ) : (
               <div className="flex h-full items-center justify-center text-muted-foreground">
                 No image
               </div>
             )}
+            <span className="absolute left-4 top-4 font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
+              / {String(activeImage + 1).padStart(2, "0")} — {String(product.images.length || 1).padStart(2, "0")}
+            </span>
           </motion.div>
           {product.images.length > 1 && (
             <div className="flex gap-3">
@@ -169,8 +174,8 @@ function ProductDetailPage() {
                   type="button"
                   onClick={() => setActiveImage(i)}
                   className={cn(
-                    "h-20 w-20 overflow-hidden rounded-md border-2 transition-colors",
-                    activeImage === i ? "border-foreground" : "border-transparent",
+                    "h-20 w-20 overflow-hidden rounded-md border transition-colors",
+                    activeImage === i ? "border-accent" : "border-border hover:border-foreground/40",
                   )}
                 >
                   <img src={img.url} alt={img.alt ?? ""} className="h-full w-full object-cover" />
@@ -180,36 +185,37 @@ function ProductDetailPage() {
           )}
         </div>
 
-        <div>
+        <div className="lg:sticky lg:top-24 lg:self-start">
           {product.category && (
-            <p className="text-sm uppercase tracking-wide text-accent">
-              {product.category.name}
-            </p>
+            <p className="mono-label">/ {product.category.name}</p>
           )}
-          <h1 className="mt-1 text-3xl font-bold sm:text-4xl">{product.name}</h1>
-          <div className="mt-2 flex items-center gap-3">
-            <p className="text-2xl font-semibold">{formatPrice(price)}</p>
+          <h1 className="font-display mt-3 text-[clamp(2.25rem,5vw,4rem)] leading-[0.95]">
+            {product.name}
+          </h1>
+          <div className="mt-4 flex items-center gap-4">
+            <p className="font-mono text-xl text-foreground">{formatPrice(price)}</p>
             {product.reviews.count > 0 && (
-              <span className="flex items-center gap-1 text-sm text-muted-foreground">
-                <Star className="h-4 w-4 fill-accent text-accent" />
+              <span className="flex items-center gap-1 font-mono text-xs uppercase tracking-wider text-muted-foreground">
+                <Star className="h-3.5 w-3.5 fill-accent text-accent" />
                 {product.reviews.average} ({product.reviews.count})
               </span>
             )}
           </div>
 
           {product.description && (
-            <p className="mt-6 leading-relaxed text-muted-foreground">
+            <p className="mt-8 max-w-md leading-relaxed text-muted-foreground">
               {product.description}
             </p>
           )}
 
-          <div className="mt-8">
-            <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-sm font-semibold uppercase tracking-wide">
-                Select Size
-              </h3>
+          <div className="mt-10">
+            <div className="mb-4 flex items-center justify-between">
+              <h3 className="mono-label">/ Select size</h3>
+              <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
+                US
+              </span>
             </div>
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+            <div className="grid grid-cols-4 gap-2 sm:grid-cols-5">
               {product.variants.map((v) => {
                 const disabled = v.stock <= 0;
                 return (
@@ -219,11 +225,11 @@ function ProductDetailPage() {
                     disabled={disabled}
                     onClick={() => setSelectedVariant(v)}
                     className={cn(
-                      "rounded-md border py-3 text-sm font-medium transition-colors",
+                      "rounded-md border py-3 font-mono text-sm transition-all",
                       selectedVariant?.id === v.id
-                        ? "border-foreground bg-foreground text-background"
-                        : "border-border hover:border-foreground",
-                      disabled && "cursor-not-allowed text-muted-foreground line-through opacity-50 hover:border-border",
+                        ? "border-accent bg-accent/10 text-accent"
+                        : "border-border hover:border-foreground/40",
+                      disabled && "cursor-not-allowed text-muted-foreground line-through opacity-40 hover:border-border",
                     )}
                   >
                     {v.size}
@@ -232,32 +238,37 @@ function ProductDetailPage() {
               })}
             </div>
             {selectedVariant && selectedVariant.stock <= 5 && selectedVariant.stock > 0 && (
-              <p className="mt-3 text-sm text-accent">
-                Only {selectedVariant.stock} left in stock.
+              <p className="mt-3 font-mono text-xs uppercase tracking-wider text-accent">
+                ● Only {selectedVariant.stock} left
               </p>
             )}
           </div>
 
-          <div className="mt-8 flex flex-col gap-3">
-            <Button size="lg" className="rounded-full" onClick={handleAdd} disabled={!inStock}>
-              {inStock ? "Add to Bag" : "Out of Stock"}
+          <div className="mt-10 flex flex-col gap-3">
+            <Button
+              size="lg"
+              className="rounded-full font-mono text-[11px] uppercase tracking-[0.24em]"
+              onClick={handleAdd}
+              disabled={!inStock}
+            >
+              {inStock ? "Add to bag" : "Out of stock"}
             </Button>
             <Button
               size="lg"
               variant="outline"
-              className="rounded-full"
+              className="rounded-full font-mono text-[11px] uppercase tracking-[0.24em]"
               onClick={handleWishlist}
             >
-              <Heart className="mr-2 h-4 w-4" /> Favorite
+              <Heart className="mr-2 h-4 w-4" /> Save
             </Button>
           </div>
 
-          <div className="mt-8 space-y-3 border-t border-border pt-6 text-sm text-muted-foreground">
+          <div className="mt-10 space-y-3 border-t border-border pt-6 font-mono text-xs uppercase tracking-wider text-muted-foreground">
             <p className="flex items-center gap-2">
-              <Truck className="h-4 w-4" /> Free shipping on orders over $50
+              <Truck className="h-3.5 w-3.5" /> Free shipping over $50
             </p>
             <p className="flex items-center gap-2">
-              <RotateCcw className="h-4 w-4" /> Free 30-day returns
+              <RotateCcw className="h-3.5 w-3.5" /> 30-day free returns
             </p>
           </div>
         </div>

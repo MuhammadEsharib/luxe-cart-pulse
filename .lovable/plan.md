@@ -1,37 +1,84 @@
-# Consistent OG images + SEO/security cleanup
+# Premium Redesign — Swoosh v2 (Voxelo/YLEM-inspired)
 
-## Goal
-Product share previews currently point `og:image` directly at `p.primary_image`, which is empty when a product has no image — so previews fall back to nothing. Serve every product a stable, cacheable OG image URL that always resolves (real image or branded fallback), fix the remaining metadata gaps, and clear the security warning so the build is clean.
+## Direction
+Voxelo, YLEM, and the reference video share the same DNA: **near-black canvas, silvery chrome type, a single mono/tech accent, huge product hero, and slow cinematic motion**. The current Swoosh site is bright/white and Nike-generic. We'll flip it to a premium, editorial, dark aesthetic — while keeping every route, cart, checkout, and auth flow untouched.
 
-## 1. Branded fallback OG image
-- Generate a 1200×630 branded Swoosh cover image and place it in `public/` (e.g. `public/og-default.jpg`), so it is served at `/og-default.jpg`. This is the guaranteed fallback whenever a product has no primary image.
+Scope: **presentation only** (design tokens, layout, motion, typography, imagery treatment). No changes to business logic, Supabase, checkout, cart, or product data.
 
-## 2. Cacheable OG image server route
-- Create `src/routes/api/og/product.$slug[.]jpg.ts` — a server route resolving to `/api/og/product/{slug}.jpg`.
-- Handler: look up the product's primary image (same source as the product loader). If found, `302` redirect to that image URL; otherwise redirect to `/og-default.jpg`.
-- Set `Cache-Control: public, max-age=86400, s-maxage=604800` so crawlers and CDNs cache the result and it never 404s.
-- Result: a single consistent URL shape per product that always returns a valid image.
+## 1. Design system overhaul (`src/styles.css`)
+- Flip default theme to **dark-first**. New tokens:
+  - `--background`: near-black `oklch(0.08 0 0)`
+  - `--foreground`: warm off-white `oklch(0.96 0 0)`
+  - `--card`, `--popover`: `oklch(0.11 0 0)`
+  - `--muted`: `oklch(0.16 0 0)`, `--muted-foreground`: `oklch(0.62 0 0)`
+  - `--border`: `oklch(1 0 0 / 8%)`
+  - **Accent**: single tech-orange `oklch(0.72 0.19 42)` (Voxelo mono-terminal cue) — used sparingly for CTA/status dots only
+  - New: `--chrome`: silvery gradient token used for hero display type
+- New shadow tokens: `--shadow-glow` (accent bloom), `--shadow-deep` (heavy elevation).
+- Add `@utility text-chrome` (metallic gradient clip on display type — YLEM effect).
+- Add `@utility grain` (subtle SVG noise overlay ::after).
+- Keep light-mode variables intact under `.light` for optional toggle later; ship dark as default.
 
-## 3. Absolute, self-referencing product metadata
-In `src/routes/products.$slug.tsx`:
-- Point `og:image` and add `twitter:image` at the built OG URL: `https://luxe-cart-pulse.lovable.app/api/og/product/{slug}.jpg` (always emitted, no conditional).
-- Add `og:url`, `og:type: "product"`, `twitter:card: "summary_large_image"`, `twitter:title`, `twitter:description`.
-- Add a self-referencing `<link rel="canonical">` in `links` pointing at the product URL (leaf route only, per canonical rules).
-- Use the published domain as the absolute base for these URLs.
+## 2. Typography
+Load via `<link>` in `__root.tsx` head:
+- **Display**: `Anton` or `Bebas Neue` — condensed, heavy, uppercase (YLEM/editorial energy)
+- **Body**: `Inter` (already implicit) tightened tracking
+- **Mono**: `JetBrains Mono` — used for eyebrow labels, price ticks, small captions (Voxelo terminal cue)
+Update `--font-display`, add `--font-mono`. Replace ad-hoc `.font-display` with the new stack.
 
-## 4. Root metadata tidy
-- Leave `__root.tsx` sitewide defaults intact. The root `og:image`/`twitter:image` already use an absolute URL, so product-level tags (which dedupe by property) will correctly override them.
+## 3. Global chrome (Header / Footer)
+- **Header**: transparent over hero, then solid `bg-background/80 backdrop-blur` on scroll. Thin 1px bottom border in `--border`. Mono-cased nav links with hover underline reveal. Cart button becomes a minimal icon + count pill.
+- **Footer**: dense editorial grid — mono column headings, large wordmark "SWOOSH" clipped in chrome gradient at bottom, marquee of taglines above.
 
-## 5. Security warning
-The scanner flags a `SECURITY DEFINER` function executable by signed-in users. The two definer functions are `handle_new_user` (an auth trigger — never meant to be called directly) and `has_role` (the documented RLS helper that must stay callable).
-- Add a migration that `REVOKE EXECUTE ON FUNCTION public.handle_new_user() FROM PUBLIC, anon, authenticated;` (triggers still fire as table owner). Keep `has_role` as-is since RLS policies require authenticated execute; mark that finding as intended.
+## 4. Home page (`src/routes/index.tsx`) — cinematic
+- **Hero**: full-viewport dark stage. Left: eyebrow mono label ("FW26 / DROP 01"), massive condensed headline "MOVE WITH PURPOSE" split into lines with Framer Motion stagger + `text-chrome`. Right: product image floating on a radial glow (`--shadow-glow`), slow parallax on scroll. Bottom-left corner: mono status line (blinking accent caret) mirroring Voxelo's "CREATING THE 3D LAYER…".
+- **Marquee strip**: infinite scroll of category words in condensed display type (reuse existing `marquee-track`).
+- **Featured products**: switch from generic grid to **editorial zigzag**: alternating image/copy rows, each with a mono index (01 / 02 / 03), condensed title, spec list, and "ADD TO BAG" ghost button.
+- **Category tiles**: 3-up bento with hover video-like scale + label slide-in.
+- **Manifesto section**: full-bleed dark, oversized quote in chrome gradient, small mono attribution.
+- All sections use Framer Motion `whileInView` with 0.6-0.9s ease-out, y-offset 40px, staggered children.
 
-## 6. Verify
-- Run `tsgo --noEmit` and a production build (`bun run build`) — must exit 0.
-- Drive the OG endpoint + a product page via Playwright/curl to confirm the image URL resolves (redirects to a real image, and to the fallback for an image-less product).
-- Re-check SEO findings (currently none failing) and confirm the security scan is clean.
+## 5. Product listing (`src/routes/products.index.tsx`)
+- Sticky filter sidebar with mono labels, minimal checkboxes, accent-underlined active state.
+- Grid: keep count but restyle cards — square dark tile, product floats, price in mono, category eyebrow uppercase. Hover: image scale + accent corner tick reveal.
 
-## Technical notes
-- OG route uses `supabaseAdmin` inside the handler (same pattern as `sitemap[.]xml.ts` and `catalog.functions.ts`), since the products table has no anon grant.
-- `src/routeTree.gen.ts` regenerates automatically — not hand-edited.
-- Crawlers cache previews; a note will be given that shared links refresh on the platform's own schedule.
+## 6. Product detail (`src/routes/products.$slug.tsx`)
+- Split-screen: left large gallery on dark stage with radial glow behind primary image; right column sticky with mono breadcrumb, condensed title, price in mono, size grid (square chips, accent border on select), variant color dots, single primary CTA "ADD TO BAG" (accent hover glow), description in serif-adjacent body, spec table in mono rows.
+- Preserve existing loader, variant logic, add-to-cart handler.
+
+## 7. Content pages (Our Story / Sustainability / Careers / Press / Contact)
+Adopt the same editorial dark template: mono eyebrow, oversized condensed headline, one-column long-form body with pull quotes, imagery in dark frames. Contact form: minimal underline inputs, accent submit.
+
+## 8. Cart drawer & Checkout / Auth / Account
+Restyle only — dark surface, mono labels, chrome accents. All logic (cart-sync, validateCart, cart-review-dialog, Stripe redirect, Supabase auth) untouched.
+
+## 9. Motion library
+- Continue with `framer-motion` (already installed).
+- Add `useScroll`/`useTransform` parallax for hero image + manifesto.
+- Global page-mount fade (`AnimatePresence` around `<Outlet />`) with 300ms cross-fade.
+- Respect `prefers-reduced-motion`: wrap motion variants in a hook that returns static values when reduced.
+
+## 10. Imagery
+- No new product photography. Overlay all product images with a subtle radial dark vignette via CSS to unify tone against the new dark canvas.
+- Update `og-default.jpg` to a dark chrome version regenerated at 1200×630 to match the new brand.
+- Update `__root.tsx` sitewide `og:image` + `twitter:image` to point at the new dark cover.
+
+## 11. What stays exactly the same
+- Route tree, file names, loaders, server functions.
+- Supabase schema, RLS, migrations.
+- Cart store, checkout flow, cart-review-dialog logic, Stripe.
+- Auth, account, order emails.
+- Sitemap, robots, OG image redirect route.
+- SEO metadata structure (only copy of default title/description may tighten).
+
+## 12. Verification
+- `tsgo --noEmit` clean.
+- Production build clean.
+- Playwright: screenshot home / products / product detail / checkout at 1280×1800 to confirm dark theme, chrome type, hero motion baseline, and that add-to-cart + checkout still function end-to-end.
+- Lighthouse spot-check on home: contrast (dark bg vs foreground token ≥ AA), reduced-motion honored.
+
+## Deliverables (files touched)
+- Edit: `src/styles.css`, `src/routes/__root.tsx`, `src/routes/index.tsx`, `src/routes/products.index.tsx`, `src/routes/products.$slug.tsx`, `src/routes/our-story.tsx`, `src/routes/sustainability.tsx`, `src/routes/careers.tsx`, `src/routes/press.tsx`, `src/routes/contact.tsx`, `src/routes/checkout.tsx`, `src/routes/checkout.success.tsx`, `src/routes/account.tsx`, `src/routes/auth.tsx`, `src/components/layout/header.tsx`, `src/components/layout/footer.tsx`, `src/features/cart/components/cart-drawer.tsx`, `src/features/products/components/product-card.tsx`, `src/features/checkout/components/cart-review-dialog.tsx`.
+- Create: `src/components/motion/reveal.tsx` (shared in-view reveal wrapper), `src/components/marquee.tsx` (reusable), `src/hooks/use-reduced-motion.ts`.
+- Regenerate: `public/og-default.jpg` (dark chrome version).
+- No new dependencies (framer-motion already present).
