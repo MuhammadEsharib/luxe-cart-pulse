@@ -9,6 +9,7 @@ import {
 } from "@/features/products/api/queries";
 import { formatPrice } from "@/lib/format";
 import { Reveal } from "@/components/motion/reveal";
+import heroSneaker from "@/assets/hero-sneaker.jpg";
 
 export const Route = createFileRoute("/")({
   head: () => ({
