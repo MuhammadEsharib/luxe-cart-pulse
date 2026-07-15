@@ -106,7 +106,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
       { name: "twitter:title", content: "Swoosh — Move With Purpose" },
       { name: "twitter:description", content: "Shop performance running, basketball, training, and lifestyle footwear. Engineered for athletes, designed for everyone." },
-      { property: "og:image", content: "https://images.unsplash.com/photo-1552346154-21d32810aba3?w=1200&q=80" },
+      { property: "og:image", content: "https://luxe-cart-pulse.lovable.app/og-default.jpg" },
       { name: "twitter:image", content: "https://luxe-cart-pulse.lovable.app/og-default.jpg" },
     ],
     links: [
