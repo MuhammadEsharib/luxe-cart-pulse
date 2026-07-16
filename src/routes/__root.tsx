@@ -21,6 +21,7 @@ import { Footer } from "@/components/layout/footer";
 import { CartDrawer } from "@/features/cart/components/cart-drawer";
 import { CartSync } from "@/features/cart/components/cart-sync";
 import { ErrorBoundary } from "@/components/error-boundary";
+import { PageTransition } from "@/components/motion/page-transition";
 import { Toaster } from "@/components/ui/sonner";
 
 function NotFoundComponent() {
@@ -170,7 +171,9 @@ function AppShell() {
       <Header />
       <main className="flex-1">
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-        <Outlet />
+        <PageTransition>
+          <Outlet />
+        </PageTransition>
       </main>
       <Footer />
       <ErrorBoundary fallback={null}>
