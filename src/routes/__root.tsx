@@ -21,6 +21,7 @@ import { Footer } from "@/components/layout/footer";
 import { CartDrawer } from "@/features/cart/components/cart-drawer";
 import { CartSync } from "@/features/cart/components/cart-sync";
 import { ErrorBoundary } from "@/components/error-boundary";
+import { PageTransition } from "@/components/motion/page-transition";
 import { Toaster } from "@/components/ui/sonner";
 
 function NotFoundComponent() {
