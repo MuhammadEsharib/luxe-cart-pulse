@@ -1,4 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { Reveal } from "@/components/motion/reveal";
+import { PageHero } from "@/components/editorial/page-hero";
 
 export const Route = createFileRoute("/our-story")({
   head: () => ({
@@ -10,10 +12,7 @@ export const Route = createFileRoute("/our-story")({
           "From a garage workshop to a global movement — the story behind Swoosh and our mission to move everyone forward.",
       },
       { property: "og:title", content: "Our Story — Swoosh" },
-      {
-        property: "og:description",
-        content: "The story and mission behind Swoosh.",
-      },
+      { property: "og:description", content: "The story and mission behind Swoosh." },
       { property: "og:url", content: "/our-story" },
     ],
     links: [{ rel: "canonical", href: "/our-story" }],
@@ -31,36 +30,60 @@ const milestones = [
 
 function OurStoryPage() {
   return (
-    <div className="mx-auto max-w-4xl px-4 py-16 sm:px-6">
-      <h1 className="font-display text-5xl">Our story</h1>
-      <p className="mt-6 text-lg text-muted-foreground">
-        Swoosh began with a simple belief: great gear should help everyone move with
-        purpose — not just the pros. What started as one designer obsessing over a
-        single running shoe has grown into a global community of athletes, creators, and
-        everyday movers.
-      </p>
-      <p className="mt-4 text-muted-foreground">
-        We engineer for performance and design for real life. Every product is built to
-        last, tested by the people who wear it, and made with a lighter footprint on the
-        planet.
-      </p>
+    <article className="bg-background">
+      <PageHero
+        eyebrow="Origin / Est. 2009"
+        title={
+          <>
+            A Studio
+            <br />
+            In Motion.
+          </>
+        }
+        description="Swoosh began with a simple belief — that great gear should help everyone move with purpose. What started as one designer obsessing over a single silhouette has grown into a global studio of athletes, engineers, and makers."
+        status="CHAPTER 01 / 03"
+      />
 
-      <h2 className="mt-14 font-display text-3xl">Our mission</h2>
-      <p className="mt-4 text-muted-foreground">
-        To move people forward — through better products, a healthier planet, and a
-        community that lifts each other up.
-      </p>
+      <section className="container-editorial section-y grid gap-16 md:grid-cols-[1fr_2fr]">
+        <Reveal>
+          <p className="mono-label">/ 001 — Mission</p>
+        </Reveal>
+        <Reveal delay={0.1}>
+          <h2 className="font-display text-chrome text-[clamp(2rem,5vw,4rem)] leading-[1.02]">
+            To move people forward — through better products, a healthier planet, and a community that lifts each other up.
+          </h2>
+        </Reveal>
+      </section>
 
-      <h2 className="mt-14 font-display text-3xl">Milestones</h2>
-      <ul className="mt-6 space-y-6 border-l border-border pl-6">
-        {milestones.map((m) => (
-          <li key={m.year} className="relative">
-            <span className="absolute -left-[31px] top-1 h-3 w-3 rounded-full bg-accent" />
-            <p className="font-semibold">{m.year}</p>
-            <p className="text-muted-foreground">{m.text}</p>
-          </li>
-        ))}
-      </ul>
-    </div>
+      <section className="border-y border-border bg-card/30">
+        <div className="container-editorial section-y grid gap-16 md:grid-cols-[1fr_2fr]">
+          <Reveal>
+            <div>
+              <p className="mono-label">/ 002 — Milestones</p>
+              <h2 className="font-display mt-6 text-[clamp(2rem,5vw,4rem)] leading-none">
+                Sixteen Years,
+                <br />
+                One Line.
+              </h2>
+            </div>
+          </Reveal>
+          <ul className="space-y-10 border-l border-border pl-8">
+            {milestones.map((m, i) => (
+              <Reveal key={m.year} delay={i * 0.06} y={20}>
+                <li className="relative">
+                  <span className="absolute -left-[35px] top-2 h-2 w-2 rounded-full bg-accent shadow-[0_0_20px_var(--color-accent)]" />
+                  <p className="font-mono text-xs uppercase tracking-[0.24em] text-accent">
+                    {m.year}
+                  </p>
+                  <p className="mt-2 text-base leading-relaxed text-foreground/80">
+                    {m.text}
+                  </p>
+                </li>
+              </Reveal>
+            ))}
+          </ul>
+        </div>
+      </section>
+    </article>
   );
 }

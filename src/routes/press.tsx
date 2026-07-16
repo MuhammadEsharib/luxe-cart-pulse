@@ -1,4 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { ArrowUpRight } from "lucide-react";
+import { Reveal } from "@/components/motion/reveal";
+import { PageHero } from "@/components/editorial/page-hero";
 
 export const Route = createFileRoute("/press")({
   head: () => ({
@@ -10,10 +13,7 @@ export const Route = createFileRoute("/press")({
           "Swoosh press releases, media resources, and brand assets. Contact our media team for interviews and inquiries.",
       },
       { property: "og:title", content: "Press — Swoosh" },
-      {
-        property: "og:description",
-        content: "Press releases, media resources, and brand assets from Swoosh.",
-      },
+      { property: "og:description", content: "Press releases, media resources, and brand assets from Swoosh." },
       { property: "og:url", content: "/press" },
     ],
     links: [{ rel: "canonical", href: "/press" }],
@@ -41,33 +41,70 @@ const releases = [
 
 function PressPage() {
   return (
-    <div className="mx-auto max-w-4xl px-4 py-16 sm:px-6">
-      <h1 className="font-display text-5xl">Press</h1>
-      <p className="mt-6 text-lg text-muted-foreground">
-        The latest news, announcements, and media resources from Swoosh.
-      </p>
+    <article className="bg-background">
+      <PageHero
+        eyebrow="Press / Newsroom"
+        title={
+          <>
+            Signals
+            <br />
+            From The Studio.
+          </>
+        }
+        description="The latest announcements, milestones, and media resources from Swoosh — plus a direct line to our press team."
+        status="LATEST · MAY 2025"
+      />
 
-      <h2 className="mt-14 font-display text-3xl">Press releases</h2>
-      <div className="mt-6 space-y-4">
-        {releases.map((r) => (
-          <article key={r.title} className="rounded-lg border border-border p-6">
-            <p className="text-xs uppercase tracking-wide text-muted-foreground">{r.date}</p>
-            <h3 className="mt-1 text-lg font-semibold">{r.title}</h3>
-            <p className="mt-2 text-sm text-muted-foreground">{r.excerpt}</p>
-          </article>
-        ))}
-      </div>
+      <section className="container-editorial section-y">
+        <Reveal>
+          <p className="mono-label">/ 001 — Releases</p>
+        </Reveal>
+        <div className="mt-12 divide-y divide-border border-y border-border">
+          {releases.map((r, i) => (
+            <Reveal key={r.title} delay={i * 0.05} y={16}>
+              <article className="group grid gap-6 py-10 md:grid-cols-[160px_1fr_auto] md:items-start">
+                <p className="font-mono text-xs uppercase tracking-[0.24em] text-accent">
+                  {r.date}
+                </p>
+                <div>
+                  <h2 className="font-display text-[clamp(1.5rem,3vw,2.25rem)] leading-tight">
+                    {r.title}
+                  </h2>
+                  <p className="mt-4 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+                    {r.excerpt}
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.24em] text-muted-foreground transition-colors group-hover:text-accent">
+                  Read
+                  <ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                </span>
+              </article>
+            </Reveal>
+          ))}
+        </div>
+      </section>
 
-      <div className="mt-14 rounded-lg border border-dashed border-border p-6">
-        <h2 className="font-display text-2xl">Media inquiries</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          For interviews, brand assets, or media requests, reach our press team at{" "}
-          <a href="mailto:press@swoosh.example" className="underline">
-            press@swoosh.example
-          </a>
-          . High-resolution logos and product imagery are available on request.
-        </p>
-      </div>
-    </div>
+      <section className="border-t border-border bg-card/30">
+        <div className="container-editorial section-y grid gap-10 md:grid-cols-[1fr_2fr]">
+          <Reveal>
+            <p className="mono-label">/ 002 — Media inquiries</p>
+          </Reveal>
+          <Reveal delay={0.1}>
+            <div>
+              <h2 className="font-display text-chrome text-[clamp(2rem,5vw,4rem)] leading-[1.02]">
+                For interviews, brand assets, and media requests — reach the press team directly.
+              </h2>
+              <a
+                href="mailto:press@swoosh.example"
+                className="group mt-10 inline-flex items-center gap-3 rounded-full border border-border px-6 py-3 font-mono text-[11px] uppercase tracking-[0.24em] transition-colors hover:border-accent hover:text-accent"
+              >
+                press@swoosh.example
+                <ArrowUpRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+              </a>
+            </div>
+          </Reveal>
+        </div>
+      </section>
+    </article>
   );
 }
