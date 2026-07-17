@@ -1,84 +1,66 @@
-# Premium Redesign — Swoosh v2 (Voxelo/YLEM-inspired)
+# Accessibility, Focus Management & Smooth Scroll
 
-## Direction
-Voxelo, YLEM, and the reference video share the same DNA: **near-black canvas, silvery chrome type, a single mono/tech accent, huge product hero, and slow cinematic motion**. The current Swoosh site is bright/white and Nike-generic. We'll flip it to a premium, editorial, dark aesthetic — while keeping every route, cart, checkout, and auth flow untouched.
+Scope stays in the frontend/presentation layer. No business logic, backend, or data changes.
 
-Scope: **presentation only** (design tokens, layout, motion, typography, imagery treatment). No changes to business logic, Supabase, checkout, cart, or product data.
+## 1. Accessible Contact & Careers Forms
 
-## 1. Design system overhaul (`src/styles.css`)
-- Flip default theme to **dark-first**. New tokens:
-  - `--background`: near-black `oklch(0.08 0 0)`
-  - `--foreground`: warm off-white `oklch(0.96 0 0)`
-  - `--card`, `--popover`: `oklch(0.11 0 0)`
-  - `--muted`: `oklch(0.16 0 0)`, `--muted-foreground`: `oklch(0.62 0 0)`
-  - `--border`: `oklch(1 0 0 / 8%)`
-  - **Accent**: single tech-orange `oklch(0.72 0.19 42)` (Voxelo mono-terminal cue) — used sparingly for CTA/status dots only
-  - New: `--chrome`: silvery gradient token used for hero display type
-- New shadow tokens: `--shadow-glow` (accent bloom), `--shadow-deep` (heavy elevation).
-- Add `@utility text-chrome` (metallic gradient clip on display type — YLEM effect).
-- Add `@utility grain` (subtle SVG noise overlay ::after).
-- Keep light-mode variables intact under `.light` for optional toggle later; ship dark as default.
+**`src/routes/contact.tsx`**
+- Add Zod schema (name, email, subject, message) with `trim()`, `max()`, and email validation.
+- Track per-field errors in state. Wire each input:
+  - Associate visible label via `htmlFor` / `id`.
+  - `aria-invalid={!!error}`, `aria-describedby="<id>-error <id>-hint"`.
+  - Render `<p id="<id>-error" role="alert">` when invalid.
+- Add `noValidate` to form, focus first invalid field on submit failure.
+- Loading/success announcement: a visually-hidden `role="status" aria-live="polite"` region that reads "Sending message…" → "Message sent. We'll reply within 24 hours."
+- Submit button: `aria-busy={submitting}`, `disabled` while submitting, spinner icon `aria-hidden`.
+- Keep existing toast, add screen-reader region alongside it.
 
-## 2. Typography
-Load via `<link>` in `__root.tsx` head:
-- **Display**: `Anton` or `Bebas Neue` — condensed, heavy, uppercase (YLEM/editorial energy)
-- **Body**: `Inter` (already implicit) tightened tracking
-- **Mono**: `JetBrains Mono` — used for eyebrow labels, price ticks, small captions (Voxelo terminal cue)
-Update `--font-display`, add `--font-mono`. Replace ad-hoc `.font-display` with the new stack.
+**`src/routes/careers.tsx`**
+- Convert each "Apply" button into a shadcn `Dialog` with a mini application form (name, email, resume URL, cover note) — same Zod + ARIA pattern as Contact.
+- Dialog `aria-labelledby` / `aria-describedby` on title/description.
+- Same live region for submit status.
+- Keyboard: role cards fully reachable via Tab; Enter/Space triggers Apply.
 
-## 3. Global chrome (Header / Footer)
-- **Header**: transparent over hero, then solid `bg-background/80 backdrop-blur` on scroll. Thin 1px bottom border in `--border`. Mono-cased nav links with hover underline reveal. Cart button becomes a minimal icon + count pill.
-- **Footer**: dense editorial grid — mono column headings, large wordmark "SWOOSH" clipped in chrome gradient at bottom, marquee of taglines above.
+## 2. Focus Trap & Restore on Every Overlay
 
-## 4. Home page (`src/routes/index.tsx`) — cinematic
-- **Hero**: full-viewport dark stage. Left: eyebrow mono label ("FW26 / DROP 01"), massive condensed headline "MOVE WITH PURPOSE" split into lines with Framer Motion stagger + `text-chrome`. Right: product image floating on a radial glow (`--shadow-glow`), slow parallax on scroll. Bottom-left corner: mono status line (blinking accent caret) mirroring Voxelo's "CREATING THE 3D LAYER…".
-- **Marquee strip**: infinite scroll of category words in condensed display type (reuse existing `marquee-track`).
-- **Featured products**: switch from generic grid to **editorial zigzag**: alternating image/copy rows, each with a mono index (01 / 02 / 03), condensed title, spec list, and "ADD TO BAG" ghost button.
-- **Category tiles**: 3-up bento with hover video-like scale + label slide-in.
-- **Manifesto section**: full-bleed dark, oversized quote in chrome gradient, small mono attribution.
-- All sections use Framer Motion `whileInView` with 0.6-0.9s ease-out, y-offset 40px, staggered children.
+Audit and align every overlay:
 
-## 5. Product listing (`src/routes/products.index.tsx`)
-- Sticky filter sidebar with mono labels, minimal checkboxes, accent-underlined active state.
-- Grid: keep count but restyle cards — square dark tile, product floats, price in mono, category eyebrow uppercase. Hover: image scale + accent corner tick reveal.
+- **Cart drawer** (`src/features/cart/components/cart-drawer.tsx`) — confirm it uses shadcn `Sheet` (Radix Dialog); if it renders a custom `<aside>`, migrate to `Sheet` so Radix handles focus trap + restore. Set `aria-label="Shopping cart"`, ensure the trigger button in the header uses `<SheetTrigger asChild>` so focus returns to it on close.
+- **Cart Review Dialog** (`src/features/checkout/components/cart-review-dialog.tsx`) — already shadcn `Dialog`; add `aria-describedby`, ensure the Continue button gets initial focus via `autoFocus` on primary action; verify onOpenChange(false) returns focus to originating "Checkout" button (already handled by Radix — just verify trigger pattern).
+- **Header mobile menu** (`src/components/layout/header.tsx`) — if it's a custom disclosure, wrap in shadcn `Sheet` for proper focus trap; add `aria-expanded`, `aria-controls` on the toggle; close on `Escape` (Radix built-in).
+- **User menu / any dropdowns** — replace ad-hoc menus with shadcn `DropdownMenu`.
+- **New Apply dialog** (careers) — shadcn `Dialog` with same guarantees.
 
-## 6. Product detail (`src/routes/products.$slug.tsx`)
-- Split-screen: left large gallery on dark stage with radial glow behind primary image; right column sticky with mono breadcrumb, condensed title, price in mono, size grid (square chips, accent border on select), variant color dots, single primary CTA "ADD TO BAG" (accent hover glow), description in serif-adjacent body, spec table in mono rows.
-- Preserve existing loader, variant logic, add-to-cart handler.
+Radix handles focus trap + return-to-trigger automatically; the work is standardizing on Radix primitives and adding the missing ARIA hooks + labels.
 
-## 7. Content pages (Our Story / Sustainability / Careers / Press / Contact)
-Adopt the same editorial dark template: mono eyebrow, oversized condensed headline, one-column long-form body with pull quotes, imagery in dark frames. Contact form: minimal underline inputs, accent submit.
+## 3. Lenis Smooth Scroll
 
-## 8. Cart drawer & Checkout / Auth / Account
-Restyle only — dark surface, mono labels, chrome accents. All logic (cart-sync, validateCart, cart-review-dialog, Stripe redirect, Supabase auth) untouched.
+- `bun add lenis`
+- Create `src/components/motion/smooth-scroll.tsx`:
+  - Client-only component that instantiates Lenis in `useEffect`, drives `raf`, syncs with Framer Motion's `ScrollTrigger` via `lenis.on('scroll', ScrollTrigger.update)` (or via `useScroll` container ref).
+  - Reads `useReducedMotion()` — when `true`, does NOT instantiate Lenis (native scroll preserved for a11y).
+  - Cleans up on unmount.
+- Mount inside `RootComponent` in `src/routes/__root.tsx` above `<PageTransition>`.
+- Anchor links: expose `window.lenis.scrollTo(target)` helper; update in-page anchors (footer links, "back to top") to call it, falling back to `scrollIntoView` when Lenis is disabled.
+- CSS: add `html { scroll-behavior: auto }` under Lenis (Lenis manages it), keep existing `prefers-reduced-motion` overrides which already disable smooth scroll.
 
-## 9. Motion library
-- Continue with `framer-motion` (already installed).
-- Add `useScroll`/`useTransform` parallax for hero image + manifesto.
-- Global page-mount fade (`AnimatePresence` around `<Outlet />`) with 300ms cross-fade.
-- Respect `prefers-reduced-motion`: wrap motion variants in a hook that returns static values when reduced.
+## 4. Refined Page Transitions
 
-## 10. Imagery
-- No new product photography. Overlay all product images with a subtle radial dark vignette via CSS to unify tone against the new dark canvas.
-- Update `og-default.jpg` to a dark chrome version regenerated at 1200×630 to match the new brand.
-- Update `__root.tsx` sitewide `og:image` + `twitter:image` to point at the new dark cover.
+`src/components/motion/page-transition.tsx` already fades + blurs. Improvements:
+- Scroll to top on route change (`lenis.scrollTo(0, { immediate: reduced })`) inside a `useEffect` on pathname.
+- Slightly stagger enter (children `initial="hidden"` variants) so hero content lifts in after the shell fades — via a `motion.div` variant with `staggerChildren`.
+- Ensure `AnimatePresence` `mode="wait"` remains so exits complete before enters (already set).
+- Add a top progress bar (`motion.div` bound to `useScroll().scrollYProgress`) as a subtle 2px accent line under the header — reduced-motion users get a static 0-opacity element.
 
-## 11. What stays exactly the same
-- Route tree, file names, loaders, server functions.
-- Supabase schema, RLS, migrations.
-- Cart store, checkout flow, cart-review-dialog logic, Stripe.
-- Auth, account, order emails.
-- Sitemap, robots, OG image redirect route.
-- SEO metadata structure (only copy of default title/description may tighten).
+## 5. Verification
 
-## 12. Verification
-- `tsgo --noEmit` clean.
-- Production build clean.
-- Playwright: screenshot home / products / product detail / checkout at 1280×1800 to confirm dark theme, chrome type, hero motion baseline, and that add-to-cart + checkout still function end-to-end.
-- Lighthouse spot-check on home: contrast (dark bg vs foreground token ≥ AA), reduced-motion honored.
+- `tsgo --noEmit`
+- Playwright: tab through Contact + Careers, screenshot focus rings, submit empty forms → screenshot error state, open cart drawer → Escape → confirm focus back on cart trigger.
+- Manual reduced-motion emulation: confirm Lenis disables, transitions collapse to short fade.
 
-## Deliverables (files touched)
-- Edit: `src/styles.css`, `src/routes/__root.tsx`, `src/routes/index.tsx`, `src/routes/products.index.tsx`, `src/routes/products.$slug.tsx`, `src/routes/our-story.tsx`, `src/routes/sustainability.tsx`, `src/routes/careers.tsx`, `src/routes/press.tsx`, `src/routes/contact.tsx`, `src/routes/checkout.tsx`, `src/routes/checkout.success.tsx`, `src/routes/account.tsx`, `src/routes/auth.tsx`, `src/components/layout/header.tsx`, `src/components/layout/footer.tsx`, `src/features/cart/components/cart-drawer.tsx`, `src/features/products/components/product-card.tsx`, `src/features/checkout/components/cart-review-dialog.tsx`.
-- Create: `src/components/motion/reveal.tsx` (shared in-view reveal wrapper), `src/components/marquee.tsx` (reusable), `src/hooks/use-reduced-motion.ts`.
-- Regenerate: `public/og-default.jpg` (dark chrome version).
-- No new dependencies (framer-motion already present).
+## Files touched (est.)
+
+- add: `src/components/motion/smooth-scroll.tsx`, `src/components/a11y/live-region.tsx`, `src/components/motion/scroll-progress.tsx`
+- edit: `src/routes/contact.tsx`, `src/routes/careers.tsx`, `src/routes/__root.tsx`, `src/components/motion/page-transition.tsx`, `src/components/layout/header.tsx`, `src/features/cart/components/cart-drawer.tsx`, `src/features/checkout/components/cart-review-dialog.tsx`, `src/styles.css`, `package.json` (Lenis)
+
+No new env vars, no schema changes.
