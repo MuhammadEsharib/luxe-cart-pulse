@@ -1,15 +1,21 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useRouterState } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
+import { scrollToTop } from "@/components/motion/smooth-scroll";
 
 /**
  * Premium page transition wrapper. Keys on the route pathname so every
  * navigation triggers an exit + enter. Respects prefers-reduced-motion —
  * degrades to a very short opacity fade so nothing "jumps" for a11y users.
+ * Also scrolls to top on route change (via Lenis when available).
  */
 export function PageTransition({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const reduced = useReducedMotion();
+
+  useEffect(() => {
+    scrollToTop(reduced ?? false);
+  }, [pathname, reduced]);
 
   const variants = reduced
     ? {

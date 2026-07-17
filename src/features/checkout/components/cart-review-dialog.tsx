@@ -70,10 +70,17 @@ export function CartReviewDialog({
           >
             Keep reviewing
           </Button>
-          <Button className="rounded-full" onClick={onConfirm} disabled={confirming}>
+          <Button
+            className="rounded-full"
+            onClick={onConfirm}
+            disabled={confirming}
+            autoFocus
+            aria-busy={confirming || undefined}
+          >
             {confirming ? "Redirecting…" : "Continue to payment"}
           </Button>
         </DialogFooter>
+
       </DialogContent>
     </Dialog>
   );
